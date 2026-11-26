@@ -14,9 +14,9 @@ interface PriceBlockProps {
 
 export const PriceBlock: React.FC<PriceBlockProps> = ({
   originalPrice = 299.90,
-  price = 79.90,
-  pixPrice = 77.50,
-  pixDiscountPercent = 3,
+  price = 89.90,
+  pixPrice = 80.91,
+  pixDiscountPercent = 10,
   installmentsMax = 5,
   installmentValue,
 }) => {

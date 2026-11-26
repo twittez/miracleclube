@@ -144,14 +144,11 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigateToThankYou
   ) + bumpsTotal;
   const shippingCost = shippingOption === "express" ? 16.89 : 0.00;
   const activePixPercent =
-    cartItems.length > 0 &&
-    cartItems.some((item) => item.pixDiscountPercent === 5)
-      ? 5
-      : 3;
+    cartItems.find((item) => typeof item.pixDiscountPercent === "number")?.pixDiscountPercent ?? 10;
   const pixDiscount =
     paymentMethod === "pix" && !isNoPixDiscount
       ? cartItems.reduce((acc, item) => {
-          const pct = item.pixDiscountPercent ?? 3;
+          const pct = item.pixDiscountPercent ?? activePixPercent;
           return acc + item.price * item.quantity * (pct / 100);
         }, 0) +
         bumpsTotal * (activePixPercent / 100)

@@ -525,7 +525,7 @@ export const AdminDashboardPage: React.FC = () => {
     meritus: { apiKey: string };
     venopay: { apiKey: string; accountId: string };
   }>({
-    activeGateway: 'hypercash',
+    activeGateway: 'venopay',
     hypercash: {
       secretKey: 'sk_643002c4cb2675159b5124a7bff9614e6c90e0c0',
       publicKey: 'pk_8b4c8fb57c1eab77b22ab9654538ccc32266a109'
@@ -1103,7 +1103,7 @@ export const AdminDashboardPage: React.FC = () => {
         const gData = await gatewayRes.value.json();
         setGatewaySettings((prev) => ({
           ...prev,
-          activeGateway: (['hypercash', 'meritus', 'venopay'].includes(gData.activeGateway) ? gData.activeGateway : 'hypercash'),
+          activeGateway: (['hypercash', 'meritus', 'venopay'].includes(gData.activeGateway) ? gData.activeGateway : 'venopay'),
           hypercash: { ...prev.hypercash, ...(gData.hypercash || {}) },
           meritus: { ...prev.meritus, ...(gData.meritus || {}) },
           venopay: { ...prev.venopay, ...(gData.venopay || {}) }
