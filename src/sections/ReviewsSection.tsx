@@ -10,12 +10,9 @@ interface ReviewsSectionProps {
 
 export const ReviewsSection: React.FC<ReviewsSectionProps> = ({ product: propProduct }) => {
   const product = propProduct || defaultProduct;
-  const [displayedCount, setDisplayedCount] = useState<number>(3);
+  const [hasLoadedMore, setHasLoadedMore] = useState<boolean>(false);
 
-  const handleLoadMore = () => {
-    setDisplayedCount((prev) => prev + 3);
-  };
-
+  const displayedCount = hasLoadedMore ? 8 : 3;
   const visibleReviews = product.reviews.slice(0, displayedCount);
 
   return (
@@ -36,13 +33,23 @@ export const ReviewsSection: React.FC<ReviewsSectionProps> = ({ product: propPro
           ))}
         </div>
 
-        {/* Load More Button */}
-        {displayedCount < product.reviews.length && (
+        {/* 1º Botão: Carrega +5 avaliações ao clicar. Após clicar, exibe o 2º botão que não carrega ao clicar */}
+        {!hasLoadedMore ? (
           <div className="reviews-section__load-more">
             <button
               type="button"
               className="btn-secondary reviews-section__btn"
-              onClick={handleLoadMore}
+              onClick={() => setHasLoadedMore(true)}
+            >
+              VER MAIS AVALIAÇÕES
+            </button>
+          </div>
+        ) : (
+          <div className="reviews-section__load-more">
+            <button
+              type="button"
+              className="btn-secondary reviews-section__btn"
+              onClick={() => {}}
             >
               VER MAIS AVALIAÇÕES
             </button>

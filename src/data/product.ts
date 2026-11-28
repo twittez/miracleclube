@@ -306,6 +306,54 @@ export const product: ProductData = {
       title: "Vale cada centavo",
       comment: "Superou todas as minhas expectativas. O fecho embaixo é prático e a entrega foi super rápida em SP.",
       likes: 14
+    },
+    {
+      id: "r5",
+      author: "Juliana T.",
+      rating: 5,
+      date: "Há 2 semanas",
+      verified: true,
+      size: "M",
+      color: "Nude (Akaroa)",
+      title: "Não marca nada na roupa!",
+      comment: "Usei com um vestido super justo de cetim e não marcou absolutamente nada. A compressão na barriga é excelente e não sufoca.",
+      likes: 19
+    },
+    {
+      id: "r6",
+      author: "Bianca A.",
+      rating: 5,
+      date: "Há 3 semanas",
+      verified: true,
+      size: "P",
+      color: "Preto",
+      title: "Tecido firme e super confortável",
+      comment: "Segui a tabela de medidas e o tamanho P serviu como uma luva. As alças sustentam muito bem e não enrola ao sentar.",
+      likes: 16
+    },
+    {
+      id: "r7",
+      author: "Luciana M.",
+      rating: 5,
+      date: "Há 3 semanas",
+      verified: true,
+      size: "G",
+      color: "Rosa",
+      title: "Amei tanto que já comprei outra cor",
+      comment: "A cor rosa é linda demais pessoalmente e o acabamento das costuras é impecável. Modela a cintura na hora que veste!",
+      likes: 22
+    },
+    {
+      id: "r8",
+      author: "Vanessa C.",
+      rating: 5,
+      date: "Há 1 mês",
+      verified: true,
+      size: "GG",
+      color: "Nude (Akaroa)",
+      title: "Postura alinhada e cintura fina",
+      comment: "Passo o dia inteiro trabalhando sentada e além de afinar a silhueta ajudou demais na minha postura. Recomendo de olhos fechados!",
+      likes: 11
     }
   ]
 };
@@ -534,6 +582,54 @@ export const productSutia: ProductData = {
       title: "Qualidade impecável",
       comment: "Acabamento de primeira, costuras reforçadas e veste exatamente como mostra na tabela. Recomendo demais!",
       likes: 15
+    },
+    {
+      id: "sr5",
+      author: "Daniela V.",
+      rating: 5,
+      date: "Há 2 semanas",
+      verified: true,
+      size: "G",
+      color: "Preto",
+      title: "Alívio nos ombros e postura ótima",
+      comment: "As alças largas realmente distribuem o peso. Uso o dia todo sem sentir dor nos ombros e o busto fica bem firme.",
+      likes: 17
+    },
+    {
+      id: "sr6",
+      author: "Simone R.",
+      rating: 5,
+      date: "Há 3 semanas",
+      verified: true,
+      size: "GG",
+      color: "Akaroa",
+      title: "Esconde as gordurinhas das costas",
+      comment: "A lateral larga modela tudo sem marcar na blusa. Comprei o kit com 2 unidades e valeu muito a pena!",
+      likes: 23
+    },
+    {
+      id: "sr7",
+      author: "Priscila L.",
+      rating: 5,
+      date: "Há 3 semanas",
+      verified: true,
+      size: "M",
+      color: "Preto",
+      title: "Prático demais com o fecho na frente",
+      comment: "Muito fácil de vestir e os colchetes são super reforçados. O tecido cetinete é macio e firme ao mesmo tempo.",
+      likes: 14
+    },
+    {
+      id: "sr8",
+      author: "Sônia G.",
+      rating: 5,
+      date: "Há 1 mês",
+      verified: true,
+      size: "XG",
+      color: "Akaroa",
+      title: "Finalmente um sutiã que sustenta de verdade",
+      comment: "Segui a recomendação de tamanho da tabela e ficou sob medida. Entrega rápida e produto de altíssima qualidade!",
+      likes: 19
     }
   ]
 };
@@ -750,6 +846,54 @@ export const productCinta4Fechos: ProductData = {
       title: "Melhor cinta que já usei",
       comment: "Já tive outras cintas que dobravam ao sentar, mas essa com 16 barbatanas siliconadas fica intacta. Vale cada centavo!",
       likes: 19
+    },
+    {
+      id: "c4r5",
+      author: "Tatiane B.",
+      rating: 5,
+      date: "Há 2 semanas",
+      verified: true,
+      size: "M",
+      color: "Akaroa",
+      title: "Não marca sob os vestidos",
+      comment: "Usei por baixo de um vestido colado e ficou invisível. Reduziu medidas na hora e o forro de cotton não esquenta.",
+      likes: 24
+    },
+    {
+      id: "c4r6",
+      author: "Larissa N.",
+      rating: 5,
+      date: "Há 3 semanas",
+      verified: true,
+      size: "P",
+      color: "Preto",
+      title: "Compressão potente e confortável",
+      comment: "Os 4 níveis de fecho permitem ir apertando conforme a cintura afina. Material muito resistente e acabamento impecável.",
+      likes: 16
+    },
+    {
+      id: "c4r7",
+      author: "Gabriela F.",
+      rating: 5,
+      date: "Há 3 semanas",
+      verified: true,
+      size: "G",
+      color: "Azalea",
+      title: "Apoio lombar maravilhoso",
+      comment: "Além de modelar a cintura, sinto minha coluna super apoiada durante o trabalho. Chegou antes do prazo!",
+      likes: 21
+    },
+    {
+      id: "c4r8",
+      author: "Elaine C.",
+      rating: 5,
+      date: "Há 1 mês",
+      verified: true,
+      size: "GG",
+      color: "Akaroa",
+      title: "Superou minhas expectativas",
+      comment: "As barbatanas siliconadas são flexíveis na medida certa: seguram tudo no lugar sem machucar nadinha.",
+      likes: 13
     }
   ]
 };
