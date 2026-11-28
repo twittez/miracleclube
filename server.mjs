@@ -49,12 +49,19 @@ app.use(express.urlencoded({ extended: true, limit: '25mb' }));
 // ==============================================================================
 const BLOCKED_IP_PREFIXES = [
   '2804:3158:cacb:',
-  '2804:3158:cacb:4600:445d:efd8:7fd6:72e6'
+  '2804:3158:cacb:4600:445d:efd8:7fd6:72e6',
+  '2804:7f4:322a:533e:',
+  '2804:7f4:322a:533e:f555:d9b2:b234:c47b',
+  '2804:7f4:322a:533e:c076:f040:606b:471c'
 ];
 
 const BLOCKED_DEVICE_TOKENS = [
   'fb.1.1794911656237.573492609300008830',
-  '01M7MH4PNBGMDZEY0XF3RP0YCQ_.tt.1.1794911656619'
+  '01M7MH4PNBGMDZEY0XF3RP0YCQ_.tt.1.1794911656619',
+  'fb.1.1795238913939.113288354184501314',
+  '01M7Y97SEV3VEEPB06F2DX2FNH_.tt.1.1795238913499',
+  'v_1795238913318_w2eqsfy',
+  'sess_1795847217140_3yaxla'
 ];
 
 // AI Site Cloners & Scrapers (Lovable, Firecrawl, Jina, HTTrack, LLM Fetchers)
