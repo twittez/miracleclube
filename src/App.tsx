@@ -24,9 +24,31 @@ function isMobile(): boolean {
   ) {
     return true;
   }
+  if (typeof navigator === "undefined") return false;
+
+  // Bloquear navegadores automatizados de IA (Playwright, Puppeteer, Selenium, Headless)
+  if ((navigator as any).webdriver === true) {
+    return false;
+  }
+
+  // Bloquear PC Desktop (Windows / Mac / Linux Desktop) mesmo quando usa F12 para emular iPhone/Android
+  const platform = String(navigator.platform || "").toLowerCase();
+  const uaDataPlatform = String((navigator as any).userAgentData?.platform || "").toLowerCase();
+  const isMacDesktop = /macintel|macppc|mac68k/i.test(platform) && (navigator.maxTouchPoints || 0) <= 1;
+  if (
+    isMacDesktop ||
+    /win32|win64|windows|linux x86_64|x86_64/i.test(platform) ||
+    /windows|macos|linux/i.test(uaDataPlatform)
+  ) {
+    return false;
+  }
+
   const ua = navigator.userAgent || navigator.vendor || (window as any).opera || "";
-  return /android|iphone|ipad|ipod|blackberry|iemobile|opera mini|mobile|tablet/i.test(ua) ||
-    window.innerWidth <= 900;
+  if (/headlesschrome|phantomjs|puppeteer|playwright|antigravity|lovable|firecrawl|jina/i.test(ua)) {
+    return false;
+  }
+
+  return /android|iphone|ipad|ipod|blackberry|iemobile|opera mini|mobile|tablet/i.test(ua);
 }
 
 function isDesktopBlockedRoute(path: string): boolean {
