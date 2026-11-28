@@ -29,14 +29,34 @@ export const MobileStickyCTA: React.FC<MobileStickyCTAProps> = ({ onBuyClick, pr
 
   if (!visible) return null;
 
+  const hasPixDiscount = (product.pixDiscountPercent ?? 0) > 0 && product.pixPrice < product.price;
+
   return (
     <div className="mobile-sticky-cta mobile-only">
       <div className="mobile-sticky-cta__inner">
         <div className="mobile-sticky-cta__price-info">
-          <span className="mobile-sticky-cta__price">{formatCurrency(product.price)}</span>
-          <span className="mobile-sticky-cta__installment">
-            em até {product.installmentsMax}x de {formatCurrency(product.installmentValue)}
-          </span>
+          {hasPixDiscount ? (
+            <>
+              <div className="mobile-sticky-cta__top-row">
+                <span className="mobile-sticky-cta__old-price">{formatCurrency(product.price)}</span>
+                <span className="mobile-sticky-cta__pix-badge">-{product.pixDiscountPercent}% NO PIX</span>
+              </div>
+              <div className="mobile-sticky-cta__pix-main">
+                <span className="mobile-sticky-cta__price">{formatCurrency(product.pixPrice)}</span>
+                <span className="mobile-sticky-cta__pix-label">no Pix</span>
+              </div>
+              <span className="mobile-sticky-cta__installment">
+                ou {product.installmentsMax}x de {formatCurrency(product.installmentValue)}
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="mobile-sticky-cta__price">{formatCurrency(product.price)}</span>
+              <span className="mobile-sticky-cta__installment">
+                em até {product.installmentsMax}x de {formatCurrency(product.installmentValue)}
+              </span>
+            </>
+          )}
         </div>
 
         <button type="button" className="mobile-sticky-cta__btn" onClick={onBuyClick}>
