@@ -9,13 +9,14 @@ import { AdminDashboardPage } from "./pages/AdminDashboardPage";
 import { PreCheckoutOfferPage } from "./pages/PreCheckoutOfferPage";
 import { SutiaSustentacaoPage } from "./pages/SutiaSustentacaoPage";
 import { CintaQuatroFechosPage } from "./pages/CintaQuatroFechosPage";
+import { CombosPage } from "./pages/CombosPage";
 import { initMetaPixel, trackPageView } from "./services/metaPixel";
 import { initTikTokPixel, trackTikTokPageView } from "./services/tiktokPixel";
 import { initLiveTracker, trackLiveEvent, sendHeartbeat } from "./services/liveTracker";
 import { captureUTMParams } from "./utils/utm";
 
 // Rotas que são exclusivas para mobile (bloqueadas no desktop)
-const MOBILE_ONLY_PATHS = ["/", "/checkout", "/obrigado", "/rastreio", "/politica-de-reembolso", "/politica-de-devolucao", "/trocas-e-devolucoes", "/oferta-especial", "/produtotiktok", "/produto-tiktok", "/sutia-premium-sustentacao", "/sutia-sustentacao", "/sutia", "/cinta-modeladora-feminina-4-fechos", "/cinta-4-fechos", "/cinta-4-regulagens"];
+const MOBILE_ONLY_PATHS = ["/", "/combos", "/checkout", "/obrigado", "/rastreio", "/politica-de-reembolso", "/politica-de-devolucao", "/trocas-e-devolucoes", "/oferta-especial", "/produtotiktok", "/produto-tiktok", "/sutia-premium-sustentacao", "/sutia-sustentacao", "/sutia", "/cinta-modeladora-feminina-4-fechos", "/cinta-4-fechos", "/cinta-4-regulagens"];
 
 function isMobile(): boolean {
   if (
@@ -187,6 +188,16 @@ export function App() {
     return (
       <RefundPolicyPage
         onNavigateHome={() => navigateTo("/")}
+      />
+    );
+  }
+
+  if (currentPath === "/combos" || currentPath === "/combos/") {
+    return (
+      <CombosPage
+        onNavigateToProduct={(path) => navigateTo(path)}
+        onNavigateToCheckout={() => navigateTo("/oferta-especial")}
+        onNavigateToTracking={() => navigateTo("/rastreio")}
       />
     );
   }
