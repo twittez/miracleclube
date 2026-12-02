@@ -144,7 +144,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigateToThankYou
   ) + bumpsTotal;
   const shippingCost = shippingOption === "express" ? 16.89 : 0.00;
   const activePixPercent =
-    cartItems.find((item) => typeof item.pixDiscountPercent === "number")?.pixDiscountPercent ?? 10;
+    cartItems.find((item) => typeof item.pixDiscountPercent === "number")?.pixDiscountPercent ?? 5;
   const pixDiscount =
     paymentMethod === "pix" && !isNoPixDiscount
       ? cartItems.reduce((acc, item) => {
@@ -741,7 +741,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigateToThankYou
                       <Truck size={18} color="#d8158a" />
                       <div>
                         <strong style={{ fontSize: "0.85rem", color: "#111", display: "block" }}>Frete Grátis + Seguro Entrega</strong>
-                        <span style={{ fontSize: "0.75rem", color: "#666" }}>Prazo: 5 a 7 dias úteis</span>
+                        <span style={{ fontSize: "0.75rem", color: "#666" }}>Prazo: 3 a 7 dias úteis</span>
                       </div>
                     </div>
                     <strong style={{ fontSize: "0.85rem", color: "#16A34A" }}>GRÁTIS</strong>
@@ -755,7 +755,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigateToThankYou
                       <Truck size={18} color="#d8158a" />
                       <div>
                         <strong style={{ fontSize: "0.85rem", color: "#111", display: "block" }}>Frete Expresso Prioritário</strong>
-                        <span style={{ fontSize: "0.75rem", color: "#666" }}>Prazo: 2 a 3 dias úteis</span>
+                        <span style={{ fontSize: "0.75rem", color: "#666" }}>Prazo: 1 a 2 dias úteis</span>
                       </div>
                     </div>
                     <strong style={{ fontSize: "0.85rem", color: "#111" }}>R$ 16,89</strong>

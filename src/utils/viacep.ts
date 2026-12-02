@@ -38,14 +38,14 @@ export function calculateShippingOptions(_address: ViaCepResult): ShippingOption
       id: "free",
       name: "Frete Grátis",
       price: 0,
-      deliveryDays: "8 a 10 dias úteis",
+      deliveryDays: "3 a 7 dias úteis",
       carrier: "Entrega Padrão",
     },
     {
       id: "express",
       name: "Frete Expresso",
       price: 16.89,
-      deliveryDays: "2 a 5 dias úteis",
+      deliveryDays: "1 a 2 dias úteis",
       carrier: "Transportadora Expressa",
     },
   ];
