@@ -116,6 +116,11 @@ export function App() {
     return () => window.removeEventListener("popstate", handlePopState);
   }, []);
 
+  useEffect(() => {
+    const isAdmin = currentPath === "/admin" || currentPath.startsWith("/admin/");
+    document.documentElement.classList.toggle("admin-route", isAdmin);
+  }, [currentPath]);
+
   const navigateTo = (path: string) => {
     window.history.pushState({}, "", path);
     setCurrentPath(path);

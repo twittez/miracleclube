@@ -303,6 +303,55 @@ export const ThankYouPage: React.FC<ThankYouPageProps> = ({ orderId, onNavigateT
           </div>
         </div>
 
+        {/* TRACKING CODE BLOCK */}
+        <div className="checkout-card">
+          <h2 className="checkout-card__title">
+            <Truck size={18} color="#d8158a" />
+            Código de Acompanhamento do Pedido
+          </h2>
+
+          <div className="ty-tracking-box">
+            <div>
+              <span style={{ fontSize: "0.72rem", color: "#6B7280", display: "block", textTransform: "uppercase" }}>
+                Código de Acompanhamento
+              </span>
+              <strong style={{ fontSize: "1.1rem", color: "#d8158a", letterSpacing: "1px" }}>
+                {order?.trackingReference || order?.tracking_reference || "MB-8F3K92"}
+              </strong>
+            </div>
+
+            <button
+              type="button"
+              className="ty-copy-btn"
+              onClick={handleCopyTracking}
+            >
+              {copiedTracking ? <Check size={14} /> : <Copy size={14} />}
+              <span>{copiedTracking ? "Copiado!" : "Copiar"}</span>
+            </button>
+          </div>
+
+          <p style={{ fontSize: "0.78rem", color: "#4B5563", margin: 0 }}>
+            Você pode acompanhar o andamento do seu pedido a qualquer momento digitando este código na nossa{" "}
+            {onNavigateToTracking && (
+              <button
+                type="button"
+                onClick={() => onNavigateToTracking(order?.trackingReference || order?.tracking_reference || "MB-8F3K92")}
+                style={{
+                  background: "none",
+                  border: "none",
+                  color: "#d8158a",
+                  fontWeight: 700,
+                  textDecoration: "underline",
+                  cursor: "pointer",
+                  padding: 0
+                }}
+              >
+                Página de Rastreio <ExternalLink size={12} style={{ display: "inline" }} />
+              </button>
+            )}
+          </p>
+        </div>
+
         {/* PIX QR CODE & COPY-PASTE BLOCK */}
         {!isPaid && (pixData || copyPasteText || qrCodeUrl) && (
           <div className="checkout-card" style={{ textAlign: "center", alignItems: "center" }}>
@@ -687,55 +736,6 @@ export const ThankYouPage: React.FC<ThankYouPageProps> = ({ orderId, onNavigateT
             )}
           </div>
         )}
-
-        {/* TRACKING CODE BLOCK */}
-        <div className="checkout-card">
-          <h2 className="checkout-card__title">
-            <Truck size={18} color="#d8158a" />
-            Código de Acompanhamento do Pedido
-          </h2>
-
-          <div className="ty-tracking-box">
-            <div>
-              <span style={{ fontSize: "0.72rem", color: "#6B7280", display: "block", textTransform: "uppercase" }}>
-                Código de Acompanhamento
-              </span>
-              <strong style={{ fontSize: "1.1rem", color: "#d8158a", letterSpacing: "1px" }}>
-                {order?.trackingReference || order?.tracking_reference || "MB-8F3K92"}
-              </strong>
-            </div>
-
-            <button
-              type="button"
-              className="ty-copy-btn"
-              onClick={handleCopyTracking}
-            >
-              {copiedTracking ? <Check size={14} /> : <Copy size={14} />}
-              <span>{copiedTracking ? "Copiado!" : "Copiar"}</span>
-            </button>
-          </div>
-
-          <p style={{ fontSize: "0.78rem", color: "#4B5563", margin: 0 }}>
-            Você pode acompanhar o andamento do seu pedido a qualquer momento digitando este código na nossa{" "}
-            {onNavigateToTracking && (
-              <button
-                type="button"
-                onClick={() => onNavigateToTracking(order?.trackingReference || order?.tracking_reference || "MB-8F3K92")}
-                style={{
-                  background: "none",
-                  border: "none",
-                  color: "#d8158a",
-                  fontWeight: 700,
-                  textDecoration: "underline",
-                  cursor: "pointer",
-                  padding: 0
-                }}
-              >
-                Página de Rastreio <ExternalLink size={12} style={{ display: "inline" }} />
-              </button>
-            )}
-          </p>
-        </div>
 
         {/* SUPPORT BLOCK */}
         <div className="checkout-card" style={{ backgroundColor: "#F9FAFB" }}>

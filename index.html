@@ -90,8 +90,9 @@
         }
       }
 
-      /* Bloquear seleção de texto, cópia e menu de toque longo em imagens */
-      body, body * {
+      /* Bloquear seleção de texto, cópia e menu de toque longo em imagens (exceto no /admin) */
+      html:not(.admin-route) body,
+      html:not(.admin-route) body * {
         -webkit-touch-callout: none !important;
         -webkit-user-select: none !important;
         -moz-user-select: none !important;
@@ -108,7 +109,9 @@
         user-select: text !important;
       }
 
-      img, video, svg {
+      html:not(.admin-route) img,
+      html:not(.admin-route) video,
+      html:not(.admin-route) svg {
         -webkit-user-drag: none !important;
         user-drag: none !important;
       }
@@ -141,6 +144,11 @@
     <script>
       (function () {
         var ALLOWED_HOSTS = ['miraclebrasil.com', 'www.miraclebrasil.com', 'miraclebrasil.online', 'www.miraclebrasil.online'];
+
+        // Liberar seleção e cópia na rota /admin
+        if ((window.location.pathname || '').indexOf('/admin') === 0) {
+          document.documentElement.classList.add('admin-route');
+        }
 
         // 1. Bloquear iframe embedding (clickjacking / preview de clonadores)
         if (window.top !== window.self) {
@@ -217,7 +225,10 @@
           var isAdminRoute = (window.location.pathname || '').indexOf('/admin') === 0;
           if (!isAdminRoute) e.preventDefault();
         });
-        document.addEventListener('dragstart', function (e) { e.preventDefault(); });
+        document.addEventListener('dragstart', function (e) {
+          var isAdminRoute = (window.location.pathname || '').indexOf('/admin') === 0;
+          if (!isAdminRoute) e.preventDefault();
+        });
         document.addEventListener('copy', function (e) {
           var isAdminRoute = (window.location.pathname || '').indexOf('/admin') === 0;
           var isThankYouRoute = (window.location.pathname || '').indexOf('/obrigado') === 0;
@@ -233,6 +244,7 @@
 
         // 6. Interceptar teclas de PrintScreen / Captura no Computador e Celular
         function handlePrintKeys(e) {
+          if ((window.location.pathname || '').indexOf('/admin') === 0) return;
           var key = (e.key || '');
           var keyLower = key.toLowerCase();
           var code = (e.code || '');
