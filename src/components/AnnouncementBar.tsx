@@ -8,8 +8,8 @@ interface AnnouncementBarProps {
 }
 
 export const AnnouncementBar: React.FC<AnnouncementBarProps> = ({
-  installmentText = "5X DE R$ 16,99 SEM JUROS",
-  offerText = "OFERTA POR R$ 84,95",
+  installmentText = "5X DE R$ 17,58 SEM JUROS",
+  offerText = "OFERTA POR R$ 87,90",
 }) => {
   return (
     <div className="announcement-bar">

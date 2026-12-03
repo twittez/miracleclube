@@ -1,4 +1,4 @@
-﻿import crypto from 'crypto';
+import crypto from 'crypto';
 
 /**
  * Meta Conversions API (CAPI) Service
@@ -7,7 +7,7 @@
 
 // Read dynamically inside each function call so dotenv.config() in server.mjs
 // has time to populate process.env before these values are accessed.
-function getMetaPixelId() { return process.env.META_PIXEL_ID || '2645703275845738'; }
+function getMetaPixelId() { return process.env.META_PIXEL_ID || '1542138324635601'; }
 function getMetaCapiToken() { return process.env.META_CAPI_ACCESS_TOKEN || ''; }
 function getMetaTestEventCode() { return process.env.META_TEST_EVENT_CODE || ''; }
 
