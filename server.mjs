@@ -49,7 +49,12 @@ app.use(compression({
   }
 }));
 app.use(cors());
-app.use(express.json({ limit: '25mb' }));
+app.use(express.json({
+  limit: '25mb',
+  verify: (req, _res, buf) => {
+    req.rawBody = buf;
+  }
+}));
 app.use(express.urlencoded({ extended: true, limit: '25mb' }));
 
 // ==============================================================================
@@ -265,7 +270,8 @@ let gatewaySettings = {
   activeGateway: process.env.ACTIVE_GATEWAY || 'avenpay',
   avenpay: {
     apiKey: process.env.AVENPAY_API_KEY || 'sk_b99c7b5b73eb50a59c67480e4c2f61a7ca0c93536bde262a',
-    tokenizationKey: process.env.AVENPAY_TOKENIZATION_KEY || 'BhW96MDXe6rXkQIsRrNdzxcglF-2QMXeA5BBhZmcxHw'
+    tokenizationKey: process.env.AVENPAY_TOKENIZATION_KEY || 'BhW96MDXe6rXkQIsRrNdzxcglF-2QMXeA5BBhZmcxHw',
+    webhookSecret: process.env.AVENPAY_WEBHOOK_SECRET || 'a396e7a7fdc66d3fcfe3b21ac7f83f52761d42a85cfe0155846e7a65acc7f54c'
   },
   venopay: {
     apiKey: process.env.VENOPAY_API_KEY || 'veno_live_87f38b23b9b66f651e4b29b58f86e2a5845b486e685601c7',
@@ -1868,7 +1874,27 @@ app.post(['/api/webhooks/venopay', '/api/webhook/venopay', '/webhook/venopay', '
 app.post(['/api/webhooks/avenpay', '/api/webhook/avenpay', '/webhook/avenpay'], async (req, res) => {
   try {
     const body = req.body || {};
-    console.log('[AvenPay Webhook Received]:', JSON.stringify(body));
+    const signatureHeader = String(req.headers['x-signature'] || '').trim();
+    const webhookSecret = String(gatewaySettings.avenpay?.webhookSecret || process.env.AVENPAY_WEBHOOK_SECRET || '').trim();
+    let signatureVerified = false;
+
+    if (signatureHeader && webhookSecret) {
+      const payloadForHmac = req.rawBody && req.rawBody.length > 0 ? req.rawBody : JSON.stringify(body);
+      const expectedSig = crypto
+        .createHmac('sha256', webhookSecret)
+        .update(payloadForHmac)
+        .digest('base64');
+
+      const sigBuf = Buffer.from(signatureHeader);
+      const expBuf = Buffer.from(expectedSig);
+      if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+        console.warn('[AvenPay Webhook] Assinatura X-Signature inválida. Requisição rejeitada.');
+        return res.status(401).json({ error: 'Assinatura X-Signature inválida.' });
+      }
+      signatureVerified = true;
+    }
+
+    console.log(`[AvenPay Webhook Received] (sig=${signatureVerified ? 'verified' : 'none'}):`, JSON.stringify(body));
 
     const data = body.data && body.data.status ? body.data : body;
     const eventStatus = String(data.status || body.status || '').toLowerCase().trim();
@@ -1881,6 +1907,15 @@ app.post(['/api/webhooks/avenpay', '/api/webhook/avenpay', '/webhook/avenpay'], 
     console.log(`[AvenPay Webhook Parsed] isPaid: ${isPaid} | status: ${eventStatus} | externalRef: ${externalId} | txId: ${transactionId}`);
 
     if (isPaid) {
+      // Se veio sem X-Signature (ex: notificationUrl dinâmica), confirma status direto na API da AvenPay
+      if (!signatureVerified && transactionId) {
+        const avenVerify = await checkAvenPayStatus(transactionId, gatewaySettings.avenpay);
+        if (!avenVerify?.success || !avenVerify?.isPaid) {
+          console.warn(`[AvenPay Webhook] Confirmação API pendente/inválida para txId ${transactionId}; ignorando notificação sem assinatura.`);
+          return res.status(401).json({ error: 'Notificação não confirmada.' });
+        }
+      }
+
       let order = null;
       if (externalId) {
         order = await db.getOrderAsync(externalId);
@@ -2064,7 +2099,8 @@ app.get('/api/admin/gateway-settings', (req, res) => {
     activeGateway: gatewaySettings.activeGateway || 'avenpay',
     avenpay: {
       apiKey: gatewaySettings.avenpay?.apiKey || '',
-      tokenizationKey: gatewaySettings.avenpay?.tokenizationKey || ''
+      tokenizationKey: gatewaySettings.avenpay?.tokenizationKey || '',
+      webhookSecret: gatewaySettings.avenpay?.webhookSecret || ''
     },
     meritus: {
       apiKey: gatewaySettings.meritus?.apiKey || ''
@@ -2098,6 +2134,7 @@ app.post('/api/admin/gateway-settings', (req, res) => {
       if (!gatewaySettings.avenpay) gatewaySettings.avenpay = {};
       if (avenpay.apiKey !== undefined) gatewaySettings.avenpay.apiKey = String(avenpay.apiKey).trim();
       if (avenpay.tokenizationKey !== undefined) gatewaySettings.avenpay.tokenizationKey = String(avenpay.tokenizationKey).trim();
+      if (avenpay.webhookSecret !== undefined) gatewaySettings.avenpay.webhookSecret = String(avenpay.webhookSecret).trim();
     }
     if (meritus) {
       if (!gatewaySettings.meritus) gatewaySettings.meritus = {};

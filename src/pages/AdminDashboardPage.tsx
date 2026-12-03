@@ -521,7 +521,7 @@ export const AdminDashboardPage: React.FC = () => {
   // Gateway Settings State (AvenPay, VenoPay, HyperCash & Meritus Hub)
   const [gatewaySettings, setGatewaySettings] = useState<{
     activeGateway: 'avenpay' | 'hypercash' | 'meritus' | 'venopay';
-    avenpay: { apiKey: string; tokenizationKey: string };
+    avenpay: { apiKey: string; tokenizationKey: string; webhookSecret: string };
     hypercash: { secretKey: string; publicKey: string };
     meritus: { apiKey: string };
     venopay: { apiKey: string; accountId: string };
@@ -529,7 +529,8 @@ export const AdminDashboardPage: React.FC = () => {
     activeGateway: 'avenpay',
     avenpay: {
       apiKey: 'sk_b99c7b5b73eb50a59c67480e4c2f61a7ca0c93536bde262a',
-      tokenizationKey: 'BhW96MDXe6rXkQIsRrNdzxcglF-2QMXeA5BBhZmcxHw'
+      tokenizationKey: 'BhW96MDXe6rXkQIsRrNdzxcglF-2QMXeA5BBhZmcxHw',
+      webhookSecret: 'a396e7a7fdc66d3fcfe3b21ac7f83f52761d42a85cfe0155846e7a65acc7f54c'
     },
     hypercash: {
       secretKey: 'sk_643002c4cb2675159b5124a7bff9614e6c90e0c0',
@@ -6021,6 +6022,21 @@ export const AdminDashboardPage: React.FC = () => {
                                 avenpay: { ...prev.avenpay, tokenizationKey: e.target.value }
                               }))}
                               placeholder="Tokenização"
+                              style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '11px' }}
+                            />
+                          </div>
+
+                          <div className="cc-input-group">
+                            <label className="cc-input-label">WEBHOOK SECRET (Assinatura X-Signature)</label>
+                            <input
+                              type="text"
+                              className="cc-input-field"
+                              value={gatewaySettings.avenpay?.webhookSecret || ''}
+                              onChange={(e) => setGatewaySettings(prev => ({
+                                ...prev,
+                                avenpay: { ...prev.avenpay, webhookSecret: e.target.value }
+                              }))}
+                              placeholder="Chave secreta do webhook"
                               style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '11px' }}
                             />
                           </div>
