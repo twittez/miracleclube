@@ -303,6 +303,71 @@ export const ThankYouPage: React.FC<ThankYouPageProps> = ({ orderId, onNavigateT
           </div>
         </div>
 
+        {/* PIX QR CODE & COPY-PASTE BLOCK */}
+        {!isPaid && (pixData || copyPasteText || qrCodeUrl) && (
+          <div className="checkout-card" style={{ textAlign: "center", alignItems: "center" }}>
+            <h2 className="checkout-card__title" style={{ justifyContent: "center", width: "100%" }}>
+              <QrCode size={20} color="#d8158a" />
+              Pague com Pix para Liberar a Entrega
+            </h2>
+
+            <button
+              type="button"
+              className="checkout-submit-btn"
+              onClick={handleCopyPix}
+              style={{ backgroundColor: copiedPix ? "#16A34A" : "#d8158a" }}
+            >
+              {copiedPix ? (
+                <>
+                  <Check size={18} />
+                  <span>Código PIX Copiado!</span>
+                </>
+              ) : (
+                <>
+                  <Copy size={18} />
+                  <span>COPIAR CÓDIGO PIX</span>
+                </>
+              )}
+            </button>
+
+            {copyPasteText && (
+              <div style={{ width: "100%", textAlign: "left" }}>
+                <label style={{ fontSize: "0.78rem", fontWeight: 700, color: "#374151", display: "block", marginBottom: "4px" }}>
+                  Pix Copia e Cola:
+                </label>
+                <div
+                  className="ty-copypaste-box"
+                  onClick={handleCopyPix}
+                  style={{ cursor: "pointer" }}
+                  title="Clique para copiar o código Pix"
+                >
+                  {copyPasteText}
+                </div>
+              </div>
+            )}
+
+            {qrCodeUrl && (
+              <img
+                src={qrCodeUrl}
+                alt="QR Code Pix"
+                style={{
+                  maxWidth: "200px",
+                  width: "65%",
+                  height: "auto",
+                  borderRadius: "8px",
+                  border: "1px solid #E5E7EB",
+                  padding: "8px",
+                  backgroundColor: "#FFFFFF"
+                }}
+              />
+            )}
+
+            <span style={{ fontSize: "0.75rem", color: "#6B7280" }}>
+              Após o pagamento, esta página atualiza automaticamente em poucos segundos.
+            </span>
+          </div>
+        )}
+
         {/* TRACKING CODE BLOCK */}
         <div className="checkout-card">
           <h2 className="checkout-card__title">
@@ -351,71 +416,6 @@ export const ThankYouPage: React.FC<ThankYouPageProps> = ({ orderId, onNavigateT
             )}
           </p>
         </div>
-
-        {/* PIX QR CODE & COPY-PASTE BLOCK */}
-        {!isPaid && (pixData || copyPasteText || qrCodeUrl) && (
-          <div className="checkout-card" style={{ textAlign: "center", alignItems: "center" }}>
-            <h2 className="checkout-card__title" style={{ justifyContent: "center", width: "100%" }}>
-              <QrCode size={20} color="#d8158a" />
-              Pague com Pix para Liberar a Entrega
-            </h2>
-
-            {qrCodeUrl && (
-              <img
-                src={qrCodeUrl}
-                alt="QR Code Pix"
-                style={{
-                  maxWidth: "240px",
-                  width: "75%",
-                  height: "auto",
-                  borderRadius: "8px",
-                  border: "1px solid #E5E7EB",
-                  padding: "8px",
-                  backgroundColor: "#FFFFFF"
-                }}
-              />
-            )}
-
-            {copyPasteText && (
-              <div style={{ width: "100%", textAlign: "left" }}>
-                <label style={{ fontSize: "0.78rem", fontWeight: 700, color: "#374151", display: "block", marginBottom: "4px" }}>
-                  Pix Copia e Cola:
-                </label>
-                <div
-                  className="ty-copypaste-box"
-                  onClick={handleCopyPix}
-                  style={{ cursor: "pointer" }}
-                  title="Clique para copiar o código Pix"
-                >
-                  {copyPasteText}
-                </div>
-              </div>
-            )}
-
-            <button
-              type="button"
-              className="checkout-submit-btn"
-              onClick={handleCopyPix}
-              style={{ backgroundColor: copiedPix ? "#16A34A" : "#d8158a" }}
-            >
-              {copiedPix ? (
-                <>
-                  <Check size={18} />
-                  <span>Código PIX Copiado!</span>
-                </>
-              ) : (
-                <>
-                  <Copy size={18} />
-                  <span>COPIAR CÓDIGO PIX</span>
-                </>
-              )}
-            </button>
-
-            <span style={{ fontSize: "0.75rem", color: "#6B7280" }}>
-              Após o pagamento, esta página atualiza automaticamente em poucos segundos.
-            </span>
-          </div>
-        )}
 
         {/* COMPROVANTE DE PAGAMENTO BLOCK */}
         {!isPaid && (
