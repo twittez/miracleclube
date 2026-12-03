@@ -73,16 +73,16 @@ const BLOCKED_DEVICE_TOKENS = [
 ];
 
 // AI Site Cloners, Coding Agents & Scrapers (Antigravity, Lovable, Bolt, v0, Cursor, Windsurf, Firecrawl, Jina, HTTrack, LLM Fetchers)
-// Note: Meta Ads (facebookexternalhit, Facebot) and TikTok Ads crawlers are explicitly allowlisted
-const ALLOWED_AD_BOTS = /facebookexternalhit|facebot|meta-externalagent|tiktok|bytespider|bytelocale|whatsapp/i;
-const AI_CLONE_BOT_PATTERNS = /antigravity|google-antigravity|agy-agent|deepmind|mariner|firebase-studio|lovable|gptengineer|gpt-engineer|bolt\.new|stackblitz|v0\.dev|v0-bot|vercel-v0|cursor|windsurf|codeium|trae|devin|manus|genspark|same\.dev|same-new|tempo\.new|base44|rocket\.new|replit|firecrawl|jina\.ai|r\.jina\.ai|mendable|spider\.cloud|browserbase|steel\.dev|hyperbrowser|apify|scrapingbee|scraperapi|zenrows|brightdata|crawl4ai|crawlee|gptbot|chatgpt-user|oai-searchbot|operator|claudebot|claude-web|claude-user|anthropic-ai|perplexitybot|perplexity-user|google-extended|cohere-ai|meta-externalfetcher|ccbot|diffbot|omgili|httrack|webcopier|sitesucker|teleport|webzip|cyotek|wget|curl\/|python-requests|python-urllib|python-httpx|aiohttp|go-http-client|scrapy|axios\/|node-fetch|undici|got\/|okhttp|libwww-perl|mechanize|headlesschrome|phantomjs|nightmare|casperjs|puppeteer|playwright|selenium|webdriver/i;
+// Note: Meta Ads, TikTok Ads crawlers and real mobile browsers / in-app WebViews are explicitly allowlisted
+const ALLOWED_AD_BOTS = /facebookexternalhit|facebot|meta-externalagent|tiktok|bytespider|bytelocale|whatsapp|instagram|fban|fbav|fb_iab|musical_ly|iphone|ipad|android|mobile/i;
+const AI_CLONE_BOT_PATTERNS = /antigravity|google-antigravity|agy-agent|deepmind|mariner|firebase-studio|lovable|gptengineer|gpt-engineer|bolt\.new|stackblitz|v0\.dev|v0-bot|vercel-v0|cursor|windsurf|codeium|trae|devin|manus|genspark|same\.dev|same-new|tempo\.new|base44|rocket\.new|replit|firecrawl|jina\.ai|r\.jina\.ai|mendable|spider\.cloud|browserbase|steel\.dev|hyperbrowser|apify|scrapingbee|scraperapi|zenrows|brightdata|crawl4ai|crawlee|gptbot|chatgpt-user|oai-searchbot|operator|claudebot|claude-web|claude-user|anthropic-ai|perplexitybot|perplexity-user|google-extended|cohere-ai|meta-externalfetcher|ccbot|diffbot|omgili|httrack|webcopier|sitesucker|teleport|webzip|cyotek|wget|curl\/|python-requests|python-urllib|python-httpx|aiohttp|go-http-client|scrapy|axios\/|node-fetch|undici|got\/|libwww-perl|mechanize|headlesschrome|phantomjs|nightmare|casperjs|puppeteer|playwright|selenium|webdriver/i;
 const AI_CLONE_REFERER_PATTERNS = /antigravity|lovable\.dev|lovable\.app|gptengineer\.app|bolt\.new|stackblitz\.com|v0\.dev|v0\.app|cursor\.sh|cursor\.com|windsurf\.ai|codeium\.com|same\.dev|same\.new|base44\.com|replit\.com|manus\.im|genspark\.ai|firecrawl\.dev|jina\.ai/i;
 
-// Anti-Flood Rate Limiter per IP for PIX / Order creation (Max 3 orders per 15 min)
+// Anti-Flood Rate Limiter per IP for PIX / Order creation (folgado para não barrar clientes em CGNAT 4G/5G)
 const pixOrderRateLimitMap = new Map(); // clientIp -> { timestamps: number[], blockedUntil: number }
 const PIX_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
-const PIX_MAX_ORDERS_PER_WINDOW = 3;
-const PIX_BLOCK_DURATION_MS = 60 * 60 * 1000; // 1 hour block if flood detected
+const PIX_MAX_ORDERS_PER_WINDOW = 15;
+const PIX_BLOCK_DURATION_MS = 30 * 60 * 1000; // 30 min block if flood detected
 
 function getClientIp(req) {
   const cfIp = req.headers['cf-connecting-ip'];

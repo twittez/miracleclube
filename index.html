@@ -150,10 +150,10 @@
           document.documentElement.classList.add('admin-route');
         }
 
-        // 1. Bloquear iframe embedding (clickjacking / preview de clonadores)
-        if (window.top !== window.self) {
+        // 1. Bloquear iframe embedding apenas em desktop (evita quebrar WebViews de apps no celular)
+        var isMobileUaCheck = /android|iphone|ipad|ipod|mobile|instagram|fban|fbav|tiktok|whatsapp/i.test(navigator.userAgent || '');
+        if (!isMobileUaCheck && window.top !== window.self) {
           try { window.top.location.href = window.self.location.href; } catch(e) {}
-          document.documentElement.innerHTML = '';
         }
 
         // 2. Checar domínio — se não for o domínio original, redirecionar
@@ -284,30 +284,7 @@
           triggerAntiPrintShield(3000);
         });
 
-        // 7. Celular (Android / iOS): Bloquear gesto de print de 3 dedos e borrar tela ao abrir barra de captura / multitarefa
-        document.addEventListener('touchstart', function (e) {
-          if (e.touches && e.touches.length >= 3) {
-            triggerAntiPrintShield(2500);
-          }
-        }, { passive: true });
-
-        document.addEventListener('visibilitychange', function () {
-          var isAdminRoute = (window.location.pathname || '').indexOf('/admin') === 0;
-          if (isAdminRoute) return;
-          if (document.visibilityState === 'hidden') {
-            document.body.classList.add('miracle-privacy-blur');
-          } else {
-            document.body.classList.remove('miracle-privacy-blur');
-          }
-        });
-
-        window.addEventListener('blur', function () {
-          var isAdminRoute = (window.location.pathname || '').indexOf('/admin') === 0;
-          if (!isAdminRoute && !isLocal) {
-            document.body.classList.add('miracle-privacy-blur');
-          }
-        });
-
+        // 7. Garantir que o celular nunca fique borrado ou travado ao alternar para o app do banco / notificações
         window.addEventListener('focus', function () {
           document.body.classList.remove('miracle-privacy-blur');
         });

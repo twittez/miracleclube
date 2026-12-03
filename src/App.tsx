@@ -25,31 +25,41 @@ function isMobile(): boolean {
   ) {
     return true;
   }
-  if (typeof navigator === "undefined") return false;
+  if (typeof navigator === "undefined") return true;
 
-  // Bloquear navegadores automatizados de IA (Playwright, Puppeteer, Selenium, Headless)
-  if ((navigator as any).webdriver === true) {
-    return false;
-  }
+  const ua = navigator.userAgent || navigator.vendor || (window as any).opera || "";
 
-  // Bloquear PC Desktop (Windows / Mac / Linux Desktop) mesmo quando usa F12 para emular iPhone/Android
-  const platform = String(navigator.platform || "").toLowerCase();
-  const uaDataPlatform = String((navigator as any).userAgentData?.platform || "").toLowerCase();
-  const isMacDesktop = /macintel|macppc|mac68k/i.test(platform) && (navigator.maxTouchPoints || 0) <= 1;
+  // Bloquear apenas navegadores automatizados de IA/scrapers (Headless, Puppeteer, Playwright, Selenium)
   if (
-    isMacDesktop ||
-    /win32|win64|windows|linux x86_64|x86_64/i.test(platform) ||
-    /windows|macos|linux/i.test(uaDataPlatform)
+    (navigator as any).webdriver === true ||
+    /headlesschrome|phantomjs|puppeteer|playwright|antigravity|lovable|firecrawl|jina/i.test(ua)
   ) {
     return false;
   }
 
-  const ua = navigator.userAgent || navigator.vendor || (window as any).opera || "";
-  if (/headlesschrome|phantomjs|puppeteer|playwright|antigravity|lovable|firecrawl|jina/i.test(ua)) {
+  // 1. Liberar imediatamente qualquer celular, tablet ou navegador in-app (Instagram, Facebook, TikTok, WhatsApp)
+  const uaDataMobile = (navigator as any).userAgentData?.mobile === true;
+  const isMobileUA = /android|iphone|ipad|ipod|blackberry|iemobile|opera mini|mobile|tablet|instagram|fban|fbav|fb_iab|tiktok|musical_ly|whatsapp|wv\)/i.test(ua);
+  const isTouchDevice = (navigator.maxTouchPoints || 0) > 0;
+  const isSmallScreen = typeof window !== "undefined" && Math.min(window.innerWidth || 9999, window.screen?.width || 9999) <= 1024;
+
+  if (uaDataMobile || isMobileUA || (isTouchDevice && isSmallScreen)) {
+    return true;
+  }
+
+  // 2. Bloquear apenas PCs Desktop tradicionais (sem touch e tela grande)
+  const platform = String(navigator.platform || "").toLowerCase();
+  const uaDataPlatform = String((navigator as any).userAgentData?.platform || "").toLowerCase();
+  if (
+    !isTouchDevice &&
+    (/win32|win64|windows|macintel|macppc|mac68k/i.test(platform) ||
+      /windows|macos/i.test(uaDataPlatform))
+  ) {
     return false;
   }
 
-  return /android|iphone|ipad|ipod|blackberry|iemobile|opera mini|mobile|tablet/i.test(ua);
+  // Na dúvida (dispositivos móveis exóticos / WebViews), libera o acesso para não perder clientes
+  return true;
 }
 
 function isDesktopBlockedRoute(path: string): boolean {
