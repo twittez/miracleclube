@@ -518,13 +518,11 @@ export const AdminDashboardPage: React.FC = () => {
     | 'taxes'
   >('dashboard');
 
-  // Gateway Settings State (AvenPay, VenoPay, HyperCash & Meritus Hub)
+  // Gateway Settings State (AvenPay & HyperCash)
   const [gatewaySettings, setGatewaySettings] = useState<{
-    activeGateway: 'avenpay' | 'hypercash' | 'meritus' | 'venopay';
+    activeGateway: 'avenpay' | 'hypercash';
     avenpay: { apiKey: string; tokenizationKey: string; webhookSecret: string };
     hypercash: { secretKey: string; publicKey: string };
-    meritus: { apiKey: string };
-    venopay: { apiKey: string; accountId: string };
   }>({
     activeGateway: 'avenpay',
     avenpay: {
@@ -535,13 +533,6 @@ export const AdminDashboardPage: React.FC = () => {
     hypercash: {
       secretKey: 'sk_643002c4cb2675159b5124a7bff9614e6c90e0c0',
       publicKey: 'pk_8b4c8fb57c1eab77b22ab9654538ccc32266a109'
-    },
-    meritus: {
-      apiKey: ''
-    },
-    venopay: {
-      apiKey: 'veno_live_87f38b23b9b66f651e4b29b58f86e2a5845b486e685601c7',
-      accountId: '019fe90c-c9e7-7518-ae22-700751c0f7d1'
     }
   });
   const [isSavingGateway, setIsSavingGateway] = useState<boolean>(false);
@@ -1109,11 +1100,9 @@ export const AdminDashboardPage: React.FC = () => {
         const gData = await gatewayRes.value.json();
         setGatewaySettings((prev) => ({
           ...prev,
-          activeGateway: (['avenpay', 'hypercash', 'meritus', 'venopay'].includes(gData.activeGateway) ? gData.activeGateway : 'avenpay'),
+          activeGateway: (gData.activeGateway === 'hypercash' ? 'hypercash' : 'avenpay'),
           avenpay: { ...prev.avenpay, ...(gData.avenpay || {}) },
-          hypercash: { ...prev.hypercash, ...(gData.hypercash || {}) },
-          meritus: { ...prev.meritus, ...(gData.meritus || {}) },
-          venopay: { ...prev.venopay, ...(gData.venopay || {}) }
+          hypercash: { ...prev.hypercash, ...(gData.hypercash || {}) }
         }));
       }
 
@@ -2218,9 +2207,9 @@ export const AdminDashboardPage: React.FC = () => {
             <span
               className="cc-nav-badge"
               style={{
-                color: gatewaySettings.activeGateway === 'avenpay' ? '#84cc16' : (gatewaySettings.activeGateway === 'hypercash' ? '#10b981' : (gatewaySettings.activeGateway === 'meritus' ? '#017BFC' : '#f97316')),
-                borderColor: gatewaySettings.activeGateway === 'avenpay' ? '#84cc16' : (gatewaySettings.activeGateway === 'hypercash' ? '#10b981' : (gatewaySettings.activeGateway === 'meritus' ? '#017BFC' : '#f97316')),
-                background: gatewaySettings.activeGateway === 'avenpay' ? 'rgba(132, 204, 22, 0.15)' : (gatewaySettings.activeGateway === 'hypercash' ? 'rgba(16, 185, 129, 0.15)' : (gatewaySettings.activeGateway === 'meritus' ? 'rgba(1, 123, 252, 0.15)' : 'rgba(249,115,22,0.15)'))
+                color: gatewaySettings.activeGateway === 'avenpay' ? '#84cc16' : '#10b981',
+                borderColor: gatewaySettings.activeGateway === 'avenpay' ? '#84cc16' : '#10b981',
+                background: gatewaySettings.activeGateway === 'avenpay' ? 'rgba(132, 204, 22, 0.15)' : 'rgba(16, 185, 129, 0.15)'
               }}
             >
               {gatewaySettings.activeGateway.toUpperCase()}
@@ -5882,11 +5871,7 @@ export const AdminDashboardPage: React.FC = () => {
                   <div style={{ fontSize: '10px', color: '#64748b', marginTop: '4px' }}>
                     {gatewaySettings.activeGateway === 'avenpay'
                       ? 'https://miraclebrasil.com/api/webhooks/avenpay'
-                      : (gatewaySettings.activeGateway === 'hypercash'
-                          ? 'https://miraclebrasil.com/api/webhooks/hypercash'
-                          : (gatewaySettings.activeGateway === 'meritus'
-                              ? 'https://miraclebrasil.com/api/webhooks/meritus'
-                              : 'https://miraclebrasil.com/api/webhooks/venopay'))}
+                      : 'https://miraclebrasil.com/api/webhooks/hypercash'}
                   </div>
                 </div>
               </div>
@@ -5935,9 +5920,9 @@ export const AdminDashboardPage: React.FC = () => {
                         fontSize: '11px',
                         fontWeight: 800,
                         letterSpacing: '0.05em',
-                        background: gatewaySettings.activeGateway === 'avenpay' ? 'rgba(132, 204, 22, 0.2)' : (gatewaySettings.activeGateway === 'hypercash' ? 'rgba(16, 185, 129, 0.2)' : (gatewaySettings.activeGateway === 'meritus' ? 'rgba(1, 123, 252, 0.2)' : 'rgba(249, 115, 22, 0.2)')),
-                        color: gatewaySettings.activeGateway === 'avenpay' ? '#84cc16' : (gatewaySettings.activeGateway === 'hypercash' ? '#10b981' : (gatewaySettings.activeGateway === 'meritus' ? '#017BFC' : '#f97316')),
-                        border: `1px solid ${gatewaySettings.activeGateway === 'avenpay' ? 'rgba(132, 204, 22, 0.4)' : (gatewaySettings.activeGateway === 'hypercash' ? 'rgba(16, 185, 129, 0.4)' : (gatewaySettings.activeGateway === 'meritus' ? 'rgba(1, 123, 252, 0.4)' : 'rgba(249, 115, 22, 0.4)'))}`
+                        background: gatewaySettings.activeGateway === 'avenpay' ? 'rgba(132, 204, 22, 0.2)' : 'rgba(16, 185, 129, 0.2)',
+                        color: gatewaySettings.activeGateway === 'avenpay' ? '#84cc16' : '#10b981',
+                        border: `1px solid ${gatewaySettings.activeGateway === 'avenpay' ? 'rgba(132, 204, 22, 0.4)' : 'rgba(16, 185, 129, 0.4)'}`
                       }}
                     >
                       💚 GATEWAY ATIVO: {gatewaySettings.activeGateway.toUpperCase()}
@@ -5947,7 +5932,7 @@ export const AdminDashboardPage: React.FC = () => {
 
                 <div style={{ padding: '24px' }}>
                   <p style={{ color: '#94a3b8', fontSize: '13px', margin: '0 0 24px 0', lineHeight: 1.5 }}>
-                    Configure os provedores de pagamento Pix do checkout da Miracle. A <strong style={{ color: '#84cc16' }}>AvenPay</strong> está definida como o gateway <strong style={{ color: '#84cc16' }}>principal</strong> ativo, com a <strong style={{ color: '#f97316' }}>VenoPay</strong>, <strong style={{ color: '#10b981' }}>HyperCash</strong> e <strong style={{ color: '#017BFC' }}>Meritus Hub</strong> disponíveis para alternância imediata e contingência. Clique no card desejado para alternar o gateway ativo e clique em salvar.
+                    Configure os provedores de pagamento Pix do checkout da Miracle. A <strong style={{ color: '#84cc16' }}>AvenPay</strong> está definida como o gateway <strong style={{ color: '#84cc16' }}>principal</strong> ativo, com a <strong style={{ color: '#10b981' }}>HyperCash</strong> disponível para alternância imediata e contingência. Clique no card desejado para alternar o gateway ativo e clique em salvar.
                   </p>
 
                   <form onSubmit={handleSaveGatewaySettings}>
@@ -6176,203 +6161,6 @@ export const AdminDashboardPage: React.FC = () => {
                             </div>
                             <code style={{ fontSize: '11px', color: '#cbd5e1', wordBreak: 'break-all', fontFamily: 'JetBrains Mono, monospace' }}>
                               https://miraclebrasil.com/api/webhooks/hypercash
-                            </code>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Card 2: Meritus Hub (Secundário) */}
-                      <div
-                        onClick={() => setGatewaySettings(prev => ({ ...prev, activeGateway: 'meritus' }))}
-                        style={{
-                          border: `2px solid ${gatewaySettings.activeGateway === 'meritus' ? '#017BFC' : 'rgba(255, 255, 255, 0.08)'}`,
-                          background: gatewaySettings.activeGateway === 'meritus' ? 'rgba(1, 123, 252, 0.05)' : 'rgba(15, 23, 42, 0.4)',
-                          borderRadius: '10px',
-                          padding: '20px',
-                          cursor: 'pointer',
-                          transition: 'all 0.2s ease',
-                          position: 'relative'
-                        }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                            <input
-                              type="radio"
-                              name="activeGateway"
-                              checked={gatewaySettings.activeGateway === 'meritus'}
-                              onChange={() => setGatewaySettings(prev => ({ ...prev, activeGateway: 'meritus' }))}
-                              style={{ accentColor: '#017BFC', cursor: 'pointer', width: '18px', height: '18px' }}
-                            />
-                            <span style={{ fontSize: '20px' }}>⚡</span>
-                            <span style={{ color: '#fff', fontWeight: 700, fontSize: '16px', letterSpacing: '-0.01em' }}>Meritus Hub</span>
-                          </div>
-                          <span style={{
-                            fontSize: '10px',
-                            padding: '2px 8px',
-                            borderRadius: '4px',
-                            background: gatewaySettings.activeGateway === 'meritus' ? 'rgba(1, 123, 252, 0.2)' : 'rgba(255, 255, 255, 0.08)',
-                            color: gatewaySettings.activeGateway === 'meritus' ? '#017BFC' : '#94a3b8',
-                            fontWeight: 700
-                          }}>
-                            {gatewaySettings.activeGateway === 'meritus' ? 'ATIVO' : 'CLIQUE P/ ATIVAR'}
-                          </span>
-                        </div>
-
-                        <p style={{ fontSize: '12px', color: '#94a3b8', margin: '0 0 16px 0', lineHeight: 1.4 }}>
-                          Gateway secundário Meritus Hub com geração instantânea de PIX dinâmico, QR Code com imagem Base64 e conciliação em tempo real.
-                        </p>
-
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }} onClick={e => e.stopPropagation()}>
-                          <div className="cc-input-group">
-                            <label className="cc-input-label">CHAVE SECRETA DE API (Secret Key Bearer)</label>
-                            <input
-                              type="text"
-                              className="cc-input-field"
-                              value={gatewaySettings.meritus?.apiKey || ''}
-                              onChange={(e) => setGatewaySettings(prev => ({
-                                ...prev,
-                                meritus: { ...prev.meritus, apiKey: e.target.value }
-                              }))}
-                              placeholder="sk_live_..."
-                              style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '11px' }}
-                            />
-                          </div>
-
-                          {/* Webhook Box */}
-                          <div style={{ background: 'rgba(0, 0, 0, 0.3)', padding: '10px 12px', borderRadius: '6px', border: '1px solid rgba(255, 255, 255, 0.06)' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                              <span style={{ fontSize: '10px', color: '#64748b', fontWeight: 700 }}>URL DO WEBHOOK MERITUS:</span>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  navigator.clipboard.writeText('https://miraclebrasil.com/api/webhooks/meritus');
-                                  setCopiedGatewayWebhook('meritus');
-                                  setTimeout(() => setCopiedGatewayWebhook(null), 2500);
-                                }}
-                                style={{
-                                  background: 'none',
-                                  border: 'none',
-                                  color: copiedGatewayWebhook === 'meritus' ? '#10b981' : '#017BFC',
-                                  cursor: 'pointer',
-                                  fontSize: '11px',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  gap: '4px',
-                                  padding: 0
-                                }}
-                              >
-                                {copiedGatewayWebhook === 'meritus' ? <CheckCheck size={13} /> : <Copy size={13} />}
-                                {copiedGatewayWebhook === 'meritus' ? 'Copiado!' : 'Copiar'}
-                              </button>
-                            </div>
-                            <code style={{ fontSize: '11px', color: '#cbd5e1', wordBreak: 'break-all', fontFamily: 'JetBrains Mono, monospace' }}>
-                              https://miraclebrasil.com/api/webhooks/meritus
-                            </code>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Card 2: VenoPay (Secundário / Backup) */}
-                      <div
-                        onClick={() => setGatewaySettings(prev => ({ ...prev, activeGateway: 'venopay' }))}
-                        style={{
-                          border: `2px solid ${gatewaySettings.activeGateway === 'venopay' ? '#f97316' : 'rgba(255, 255, 255, 0.08)'}`,
-                          background: gatewaySettings.activeGateway === 'venopay' ? 'rgba(249, 115, 22, 0.05)' : 'rgba(15, 23, 42, 0.4)',
-                          borderRadius: '10px',
-                          padding: '20px',
-                          cursor: 'pointer',
-                          transition: 'all 0.2s ease',
-                          position: 'relative'
-                        }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                            <input
-                              type="radio"
-                              name="activeGateway"
-                              checked={gatewaySettings.activeGateway === 'venopay'}
-                              onChange={() => setGatewaySettings(prev => ({ ...prev, activeGateway: 'venopay' }))}
-                              style={{ accentColor: '#f97316', cursor: 'pointer', width: '18px', height: '18px' }}
-                            />
-                            <span style={{ fontSize: '20px' }}>🔥</span>
-                            <span style={{ color: '#fff', fontWeight: 700, fontSize: '16px', letterSpacing: '-0.01em' }}>VenoPay</span>
-                          </div>
-                          <span style={{
-                            fontSize: '10px',
-                            padding: '2px 8px',
-                            borderRadius: '4px',
-                            background: gatewaySettings.activeGateway === 'venopay' ? 'rgba(249, 115, 22, 0.2)' : 'rgba(255, 255, 255, 0.08)',
-                            color: gatewaySettings.activeGateway === 'venopay' ? '#f97316' : '#94a3b8',
-                            fontWeight: 700
-                          }}>
-                            {gatewaySettings.activeGateway === 'venopay' ? 'ATIVO' : 'BACKUP / CONTINGÊNCIA'}
-                          </span>
-                        </div>
-
-                        <p style={{ fontSize: '12px', color: '#94a3b8', margin: '0 0 16px 0', lineHeight: 1.4 }}>
-                          Gateway secundário com liquidação PIX direta, confirmação instantânea via webhook e fallback automático caso necessário.
-                        </p>
-
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }} onClick={e => e.stopPropagation()}>
-                          <div className="cc-input-group">
-                            <label className="cc-input-label">TOKEN DE ACESSO (API Key Bearer)</label>
-                            <input
-                              type="text"
-                              className="cc-input-field"
-                              value={gatewaySettings.venopay?.apiKey || ''}
-                              onChange={(e) => setGatewaySettings(prev => ({
-                                ...prev,
-                                venopay: { ...prev.venopay, apiKey: e.target.value }
-                              }))}
-                              placeholder="veno_live_..."
-                              style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '11px' }}
-                            />
-                          </div>
-
-                          <div className="cc-input-group">
-                            <label className="cc-input-label">ID DA CONTA (Account UUID)</label>
-                            <input
-                              type="text"
-                              className="cc-input-field"
-                              value={gatewaySettings.venopay?.accountId || ''}
-                              onChange={(e) => setGatewaySettings(prev => ({
-                                ...prev,
-                                venopay: { ...prev.venopay, accountId: e.target.value }
-                              }))}
-                              placeholder="019fe90c-..."
-                              style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '11px' }}
-                            />
-                          </div>
-
-                          {/* Webhook Box */}
-                          <div style={{ background: 'rgba(0, 0, 0, 0.3)', padding: '10px 12px', borderRadius: '6px', border: '1px solid rgba(255, 255, 255, 0.06)' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                              <span style={{ fontSize: '10px', color: '#64748b', fontWeight: 700 }}>URL DO WEBHOOK VENOPAY:</span>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  navigator.clipboard.writeText('https://miraclebrasil.com/api/webhooks/venopay');
-                                  setCopiedGatewayWebhook('venopay');
-                                  setTimeout(() => setCopiedGatewayWebhook(null), 2500);
-                                }}
-                                style={{
-                                  background: 'none',
-                                  border: 'none',
-                                  color: copiedGatewayWebhook === 'venopay' ? '#10b981' : '#f97316',
-                                  cursor: 'pointer',
-                                  fontSize: '11px',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  gap: '4px',
-                                  padding: 0
-                                }}
-                              >
-                                {copiedGatewayWebhook === 'venopay' ? <CheckCheck size={13} /> : <Copy size={13} />}
-                                {copiedGatewayWebhook === 'venopay' ? 'Copiado!' : 'Copiar'}
-                              </button>
-                            </div>
-                            <code style={{ fontSize: '11px', color: '#cbd5e1', wordBreak: 'break-all', fontFamily: 'JetBrains Mono, monospace' }}>
-                              https://miraclebrasil.com/api/webhooks/venopay
                             </code>
                           </div>
                         </div>
