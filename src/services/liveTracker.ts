@@ -18,6 +18,9 @@ export type EventType =
   | 'precheckout_offer_view'
   | 'precheckout_offer_accepted'
   | 'precheckout_offer_declined'
+  | 'post_pix_upsell_view'
+  | 'post_pix_upsell_accepted'
+  | 'post_pix_upsell_declined'
   | 'purchase';
 
 export interface ClientDeviceInfo {

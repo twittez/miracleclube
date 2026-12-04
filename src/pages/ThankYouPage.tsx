@@ -23,6 +23,7 @@ import "../styles/checkout.css";
 interface ThankYouPageProps {
   orderId: string;
   onNavigateToTracking?: (code: string) => void;
+  onNavigateToPostPixUpsell?: (paidOrderId: string) => void;
 }
 
 const DEMO_ORDER = {
@@ -36,7 +37,11 @@ const DEMO_ORDER = {
   }
 };
 
-export const ThankYouPage: React.FC<ThankYouPageProps> = ({ orderId, onNavigateToTracking }) => {
+export const ThankYouPage: React.FC<ThankYouPageProps> = ({
+  orderId,
+  onNavigateToTracking,
+  onNavigateToPostPixUpsell
+}) => {
   const [order, setOrder] = useState<any>(() => {
     if (typeof window === "undefined") return DEMO_ORDER;
     try {
@@ -163,8 +168,18 @@ export const ThankYouPage: React.FC<ThankYouPageProps> = ({ orderId, onNavigateT
     fetchStatus();
     intervalId = setInterval(fetchStatus, 3000);
 
+    const handleReturnToPage = () => {
+      if (typeof document === "undefined" || document.visibilityState !== "hidden") {
+        fetchStatus();
+      }
+    };
+    window.addEventListener("focus", handleReturnToPage);
+    document.addEventListener("visibilitychange", handleReturnToPage);
+
     return () => {
       if (intervalId) clearInterval(intervalId);
+      window.removeEventListener("focus", handleReturnToPage);
+      document.removeEventListener("visibilitychange", handleReturnToPage);
     };
   }, [orderId]);
 
@@ -189,6 +204,31 @@ export const ThankYouPage: React.FC<ThankYouPageProps> = ({ orderId, onNavigateT
       }
     }
   }, [isPaid, order?.id, order?.amount]);
+
+  // Pós-Compra: Assim que o pagamento Pix for confirmado e o lead estiver/voltar na página, redireciona para o upsell do Shorts Modelador
+  useEffect(() => {
+    if (!isPaid || !order?.id || order.id === "ORD-2026-DEMO" || !onNavigateToPostPixUpsell) return;
+
+    const currentId = order.id || orderId;
+    const upsellHandledKey = `miracle_post_upsell_handled_${currentId}`;
+    const isUpsellOrderItself =
+      sessionStorage.getItem(`miracle_upsell_order_${currentId}`) === "true" ||
+      (Array.isArray(order.items) &&
+        order.items.some((item: any) =>
+          String(item?.sku || item?.productId || item?.title || "").toUpperCase().includes("SHORTS")
+        ));
+
+    if (isUpsellOrderItself || sessionStorage.getItem(upsellHandledKey)) {
+      return;
+    }
+
+    sessionStorage.setItem(upsellHandledKey, "redirected");
+    const timer = setTimeout(() => {
+      onNavigateToPostPixUpsell(currentId);
+    }, 700);
+
+    return () => clearTimeout(timer);
+  }, [isPaid, order?.id, order?.items, orderId, onNavigateToPostPixUpsell]);
 
   const handleCopyPix = async () => {
     const currentOrderId = order?.id || order?.orderId || orderId;

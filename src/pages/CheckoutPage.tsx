@@ -81,7 +81,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigateToThankYou
     setSelectedBumps((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
-  const bumpsList = [
+  const tiktokBumpsList = [
     {
       id: "shield",
       sku: "BUMP-SHIELD",
@@ -133,8 +133,10 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigateToThankYou
     (typeof sessionStorage !== "undefined" && sessionStorage.getItem("miracle_flow") === "tiktok") ||
     (typeof localStorage !== "undefined" && localStorage.getItem("miracle_flow") === "tiktok");
 
+  const visibleBumps = isTikTokFlow ? tiktokBumpsList : [];
+
   const isNoPixDiscount = isTikTokFlow;
-  const activeBumps = isTikTokFlow ? bumpsList.filter((b) => selectedBumps[b.id]) : [];
+  const activeBumps = visibleBumps.filter((b) => selectedBumps[b.id]);
   const bumpsTotal = activeBumps.reduce((acc, b) => acc + b.price, 0);
 
   // Compute subtotal from the FULL cart (all items × their quantities) + selected bumps
@@ -380,7 +382,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigateToThankYou
           quantity: 1,
           tangible: true,
           size: b.hasVariants ? (bumpSizes[b.id] || "M") : "Único",
-          color: b.hasVariants ? (bumpColors[b.id] || (b.id === "sutia-renda" ? "Preto" : "Bege")) : "Padrão",
+          color: b.hasVariants ? (bumpColors[b.id] || (b.id === "sutia-renda" || b.id === "shorts" ? "Preto" : "Bege")) : "Padrão",
           image: b.image,
           sku: b.sku,
           productId: b.sku,
@@ -423,6 +425,13 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigateToThankYou
         try {
           sessionStorage.setItem("miracle_order_" + data.orderId, JSON.stringify(data));
           sessionStorage.setItem("miracle_latest_order", JSON.stringify(data));
+          const savedCustomerPayload = JSON.stringify({
+            customer: payload.customer,
+            shipping: payload.shipping,
+            ts: Date.now()
+          });
+          sessionStorage.setItem("miracle_last_customer", savedCustomerPayload);
+          localStorage.setItem("miracle_last_customer", savedCustomerPayload);
         } catch (e) {}
 
         // Somente telemetria de controle interno - NENHUM evento de conversão disparado enquanto estiver pendente
@@ -933,10 +942,10 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigateToThankYou
               </div>
             )}
 
-            {/* Order Bumps (Exibidos apenas para visitantes do fluxo TikTok) */}
-            {isTikTokFlow && (
+            {/* Order Bumps (Shorts Modelador no fluxo padrão e bumps TikTok no fluxo TikTok) */}
+            {visibleBumps.length > 0 && (
               <div className="order-bumps-container">
-                {bumpsList.map((bump) => {
+                {visibleBumps.map((bump) => {
                   const isSelected = !!selectedBumps[bump.id];
                   return (
                     <div
@@ -1078,7 +1087,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigateToThankYou
                   <div className="checkout-item-details">
                     <span className="checkout-item-name">{bump.name}</span>
                     <span className="checkout-item-variant">
-                      {bump.hasVariants ? `Cor: ${bumpColors[bump.id] || (bump.id === "sutia-renda" ? "Preto" : "Bege")} | Tam: ${bumpSizes[bump.id] || "M"}` : "Garantia Estendida"}
+                      {bump.hasVariants ? `Cor: ${bumpColors[bump.id] || (bump.id === "sutia-renda" || bump.id === "shorts" ? "Preto" : "Bege")} | Tam: ${bumpSizes[bump.id] || "M"}` : "Garantia Estendida"}
                     </span>
                     <span className="checkout-item-price">{formatCurrency(bump.price)}</span>
                   </div>

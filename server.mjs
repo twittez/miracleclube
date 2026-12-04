@@ -1380,6 +1380,7 @@ app.get('/api/orders/:orderId/status', async (req, res) => {
     pixCopied: !!(order.pixCopied || order.pixResult?.pixCopied),
     pixCopiedAt: order.pixCopiedAt || order.pixResult?.pixCopiedAt || null,
     receipt: order.receipt || order.pixResult?.receipt || null,
+    items: Array.isArray(order.items) ? order.items.map(i => ({ sku: i.sku || i.productId || '', title: i.title || '' })) : [],
     createdAt: order.createdAt,
     meta_purchase_sent: !!order.meta_purchase_sent
   });

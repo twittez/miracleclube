@@ -1,15 +1,19 @@
 import React, { useState, useEffect } from 'react';
-import { Check, Truck, ShieldCheck, Minus, Plus } from 'lucide-react';
+import { Check, Truck, ShieldCheck, Minus, Plus, Loader2 } from 'lucide-react';
 import { useCart } from '../contexts/CartContext';
 import { formatCurrency } from '../utils/formatters';
+import { captureUTMParams } from '../utils/utm';
 import { trackPageView } from '../services/metaPixel';
 import { trackTikTokPageView } from '../services/tiktokPixel';
 import { trackLiveEvent } from '../services/liveTracker';
 import './PreCheckoutOfferPage.css';
 
 interface PreCheckoutOfferPageProps {
+  mode?: 'pre-checkout' | 'post-pix';
+  paidOrderId?: string;
   onAccept: () => void;
   onDecline: () => void;
+  onPixCreated?: (newOrderId: string) => void;
 }
 
 const SIZES = ['PP', 'P', 'M', 'G', 'GG', 'XG'];
@@ -22,16 +26,24 @@ const COLORS = [
 const UNIT_PRICE = 47.90;
 
 export const PreCheckoutOfferPage: React.FC<PreCheckoutOfferPageProps> = ({
+  mode = 'pre-checkout',
+  paidOrderId,
   onAccept,
   onDecline,
+  onPixCreated,
 }) => {
-  const { addItem } = useCart();
+  const isPostPix = mode === 'post-pix';
+  const { addItem, clearCart } = useCart();
   const [selectedSize, setSelectedSize] = useState<string>('M');
   const [selectedColor, setSelectedColor] = useState<string>('Preto');
   const [quantity, setQuantity] = useState<number>(1);
+  const [isGeneratingPix, setIsGeneratingPix] = useState<boolean>(false);
+  const [errorMsg, setErrorMsg] = useState<string>('');
 
   useEffect(() => {
-    document.title = 'Oferta especial: Shorts Modelador — Miracle';
+    document.title = isPostPix
+      ? 'Pedido Confirmado! Oferta Exclusiva no Mesmo Frete — Miracle'
+      : 'Oferta especial: Shorts Modelador — Miracle';
 
     let metaDesc = document.querySelector('meta[name="description"]');
     if (!metaDesc) {
@@ -45,10 +57,14 @@ export const PreCheckoutOfferPage: React.FC<PreCheckoutOfferPageProps> = ({
     );
 
     window.scrollTo(0, 0);
-    trackPageView('/oferta-especial');
-    trackTikTokPageView('/oferta-especial');
-    trackLiveEvent('precheckout_offer_view', { path: '/oferta-especial' });
-  }, []);
+    const trackPath = isPostPix ? '/oferta-pos-pix' : '/oferta-especial';
+    trackPageView(trackPath);
+    trackTikTokPageView(trackPath);
+    trackLiveEvent(isPostPix ? 'post_pix_upsell_view' : 'precheckout_offer_view', {
+      path: trackPath,
+      paidOrderId: paidOrderId || undefined,
+    });
+  }, [isPostPix, paidOrderId]);
 
   const handleDecrease = () => {
     if (quantity > 1) {
@@ -64,7 +80,82 @@ export const PreCheckoutOfferPage: React.FC<PreCheckoutOfferPageProps> = ({
 
   const totalPrice = UNIT_PRICE * quantity;
 
-  const handleAcceptOffer = () => {
+  const handleAcceptOffer = async () => {
+    setErrorMsg('');
+
+    trackLiveEvent(isPostPix ? 'post_pix_upsell_accepted' : 'precheckout_offer_accepted', {
+      sku: 'SHORTS-MOD-4B',
+      size: selectedSize,
+      color: selectedColor,
+      quantity,
+      total: totalPrice,
+      paidOrderId: paidOrderId || undefined,
+    });
+
+    if (isPostPix && onPixCreated) {
+      try {
+        const rawSaved =
+          sessionStorage.getItem('miracle_last_customer') ||
+          localStorage.getItem('miracle_last_customer');
+        const parsedSaved = rawSaved ? JSON.parse(rawSaved) : null;
+
+        if (parsedSaved?.customer?.name && parsedSaved?.customer?.cpf) {
+          setIsGeneratingPix(true);
+          const payload = {
+            amount: Number(totalPrice.toFixed(2)),
+            customer: parsedSaved.customer,
+            shipping: {
+              ...(parsedSaved.shipping || {}),
+              option: 'free',
+            },
+            items: [
+              {
+                title: 'Shorts Modelador com 4 Barbatanas',
+                unitPrice: Math.round(UNIT_PRICE * 100),
+                quantity,
+                tangible: true,
+                size: selectedSize,
+                color: selectedColor,
+                image: '/images/product/shorts-modelador-1.jpg',
+                sku: 'SHORTS-MOD-4B',
+                productId: 'SHORTS-MOD-4B',
+              },
+            ],
+            utm: captureUTMParams(),
+          };
+
+          const response = await fetch('/api/payments/pix', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          const data = await response.json();
+          setIsGeneratingPix(false);
+
+          if (response.ok && data.orderId) {
+            try {
+              sessionStorage.setItem('miracle_order_' + data.orderId, JSON.stringify(data));
+              sessionStorage.setItem('miracle_latest_order', JSON.stringify(data));
+              sessionStorage.setItem('miracle_upsell_order_' + data.orderId, 'true');
+            } catch {}
+            trackLiveEvent('pix_generated', { orderId: data.orderId, amount: totalPrice, upsellFrom: paidOrderId });
+            onPixCreated(data.orderId);
+            return;
+          } else {
+            setErrorMsg(data.error || 'Não foi possível gerar o Pix agora. Tente novamente.');
+            return;
+          }
+        }
+      } catch (err) {
+        setIsGeneratingPix(false);
+        setErrorMsg('Erro de conexão ao gerar Pix. Tente novamente.');
+        return;
+      }
+
+      // Fallback caso os dados não estejam salvos no dispositivo
+      clearCart();
+    }
+
     addItem({
       productId: 'SHORTS-MOD-4B',
       name: 'Shorts Modelador com 4 Barbatanas',
@@ -73,22 +164,16 @@ export const PreCheckoutOfferPage: React.FC<PreCheckoutOfferPageProps> = ({
       color: selectedColor,
       quantity: quantity,
       image: '/images/product/shorts-modelador-1.jpg',
-    });
-
-    trackLiveEvent('precheckout_offer_accepted', {
-      sku: 'SHORTS-MOD-4B',
-      size: selectedSize,
-      color: selectedColor,
-      quantity,
-      total: totalPrice,
+      noPixDiscount: isPostPix,
     });
 
     onAccept();
   };
 
   const handleDeclineOffer = () => {
-    trackLiveEvent('precheckout_offer_declined', {
+    trackLiveEvent(isPostPix ? 'post_pix_upsell_declined' : 'precheckout_offer_declined', {
       sku: 'SHORTS-MOD-4B',
+      paidOrderId: paidOrderId || undefined,
     });
 
     onDecline();
@@ -99,14 +184,27 @@ export const PreCheckoutOfferPage: React.FC<PreCheckoutOfferPageProps> = ({
       <div className="precheckout-offer__container">
         {/* 1. Selo superior */}
         <div className="precheckout-offer__badge-wrapper">
-          <span className="precheckout-offer__badge">
-            OFERTA EXCLUSIVA DESTE PEDIDO
+          <span
+            className="precheckout-offer__badge"
+            style={isPostPix ? { backgroundColor: '#16A34A', color: '#FFFFFF' } : undefined}
+          >
+            {isPostPix
+              ? '✓ PAGAMENTO CONFIRMADO! OFERTA NO MESMO FRETE'
+              : 'OFERTA EXCLUSIVA DESTE PEDIDO'}
           </span>
         </div>
 
+        {isPostPix && (
+          <p style={{ fontSize: '0.84rem', color: '#166534', backgroundColor: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: '8px', padding: '10px 12px', textAlign: 'center', margin: '0 0 12px', fontWeight: 600 }}>
+            Seu pedido {paidOrderId ? `#${paidOrderId} ` : ''}foi aprovado! Como ele ainda está em preparação, você pode incluir o Shorts Modelador abaixo sem pagar nenhum frete extra.
+          </p>
+        )}
+
         {/* 2. Título H1 */}
         <h1 className="precheckout-offer__title">
-          Que tal Levar também esse Shorts Modelador?
+          {isPostPix
+            ? 'Aproveite o Mesmo Envio: Leve também o Shorts Modelador!'
+            : 'Que tal Levar também esse Shorts Modelador?'}
         </h1>
 
         {/* 3. Grade de 2 imagens lado a lado */}
@@ -247,13 +345,32 @@ export const PreCheckoutOfferPage: React.FC<PreCheckoutOfferPageProps> = ({
           </div>
         </div>
 
+        {errorMsg && (
+          <p style={{ color: '#B91C1C', backgroundColor: '#FEF2F2', border: '1px solid #FCA5A5', padding: '10px 12px', borderRadius: '6px', fontSize: '0.82rem', fontWeight: 600, textAlign: 'center', margin: '0 0 10px' }}>
+            {errorMsg}
+          </p>
+        )}
+
         {/* 10. Botão principal */}
         <button
           type="button"
           className="precheckout-offer__btn-primary"
           onClick={handleAcceptOffer}
+          disabled={isGeneratingPix}
+          style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
         >
-          Sim, quero adicionar por {formatCurrency(totalPrice)}
+          {isGeneratingPix ? (
+            <>
+              <Loader2 size={18} style={{ animation: 'spin 1s linear infinite' }} />
+              <span>Gerando Pix instantâneo...</span>
+            </>
+          ) : (
+            <span>
+              {isPostPix
+                ? `Sim, adicionar ao pedido por ${formatCurrency(totalPrice)}`
+                : `Sim, quero adicionar por ${formatCurrency(totalPrice)}`}
+            </span>
+          )}
         </button>
 
         {/* 11. Botão secundário */}
@@ -261,8 +378,11 @@ export const PreCheckoutOfferPage: React.FC<PreCheckoutOfferPageProps> = ({
           type="button"
           className="precheckout-offer__btn-secondary"
           onClick={handleDeclineOffer}
+          disabled={isGeneratingPix}
         >
-          Não, obrigada. Continuar sem o shorts
+          {isPostPix
+            ? 'Não, obrigada. Ver detalhes e rastreio do meu pedido'
+            : 'Não, obrigada. Continuar sem o shorts'}
         </button>
 
         {/* 12. Rodapé com 2 selos de confiança */}

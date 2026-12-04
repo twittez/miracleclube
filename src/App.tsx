@@ -16,7 +16,7 @@ import { initLiveTracker, trackLiveEvent, sendHeartbeat } from "./services/liveT
 import { captureUTMParams } from "./utils/utm";
 
 // Rotas que são exclusivas para mobile (bloqueadas no desktop)
-const MOBILE_ONLY_PATHS = ["/", "/combos", "/checkout", "/obrigado", "/rastreio", "/politica-de-reembolso", "/politica-de-devolucao", "/trocas-e-devolucoes", "/oferta-especial", "/produtotiktok", "/produto-tiktok", "/sutia-premium-sustentacao", "/sutia-sustentacao", "/sutia", "/cinta-modeladora-feminina-4-fechos", "/cinta-4-fechos", "/cinta-4-regulagens"];
+const MOBILE_ONLY_PATHS = ["/", "/combos", "/checkout", "/obrigado", "/rastreio", "/politica-de-reembolso", "/politica-de-devolucao", "/trocas-e-devolucoes", "/oferta-especial", "/oferta-pos-pix", "/produtotiktok", "/produto-tiktok", "/sutia-premium-sustentacao", "/sutia-sustentacao", "/sutia", "/cinta-modeladora-feminina-4-fechos", "/cinta-4-fechos", "/cinta-4-regulagens"];
 
 function isMobile(): boolean {
   if (
@@ -169,6 +169,27 @@ export function App() {
           setTrackingCode(code);
           navigateTo("/rastreio");
         }}
+        onNavigateToPostPixUpsell={(paidId) => {
+          setOrderId(paidId);
+          navigateTo(`/oferta-pos-pix/${paidId}`);
+        }}
+      />
+    );
+  }
+
+  if (currentPath === "/oferta-pos-pix" || currentPath.startsWith("/oferta-pos-pix/")) {
+    const parts = currentPath.split("/");
+    const paidId = parts[2] || orderId || "";
+    return (
+      <PreCheckoutOfferPage
+        mode="post-pix"
+        paidOrderId={paidId}
+        onAccept={() => navigateTo("/checkout")}
+        onDecline={() => navigateTo(paidId ? `/obrigado/${paidId}` : "/")}
+        onPixCreated={(newUpsellOrderId) => {
+          setOrderId(newUpsellOrderId);
+          navigateTo(`/obrigado/${newUpsellOrderId}`);
+        }}
       />
     );
   }
@@ -211,7 +232,7 @@ export function App() {
     return (
       <CombosPage
         onNavigateToProduct={(path) => navigateTo(path)}
-        onNavigateToCheckout={() => navigateTo("/oferta-especial")}
+        onNavigateToCheckout={() => navigateTo("/checkout")}
         onNavigateToTracking={() => navigateTo("/rastreio")}
       />
     );
@@ -224,7 +245,7 @@ export function App() {
   ) {
     return (
       <CintaQuatroFechosPage
-        onNavigateToCheckout={() => navigateTo("/oferta-especial")}
+        onNavigateToCheckout={() => navigateTo("/checkout")}
         onNavigateToTracking={() => navigateTo("/rastreio")}
       />
     );
@@ -237,7 +258,7 @@ export function App() {
   ) {
     return (
       <SutiaSustentacaoPage
-        onNavigateToCheckout={() => navigateTo("/oferta-especial")}
+        onNavigateToCheckout={() => navigateTo("/checkout")}
         onNavigateToTracking={() => navigateTo("/rastreio")}
       />
     );
@@ -246,7 +267,7 @@ export function App() {
   if (currentPath === "/produtotiktok" || currentPath === "/produto-tiktok") {
     return (
       <ProductTikTokPage
-        onNavigateToCheckout={() => navigateTo("/oferta-especial")}
+        onNavigateToCheckout={() => navigateTo("/checkout")}
         onNavigateToTracking={() => navigateTo("/rastreio")}
       />
     );
@@ -254,7 +275,7 @@ export function App() {
 
   return (
     <ProductLandingPage
-      onNavigateToCheckout={() => navigateTo("/oferta-especial")}
+      onNavigateToCheckout={() => navigateTo("/checkout")}
       onNavigateToTracking={() => navigateTo("/rastreio")}
     />
   );
