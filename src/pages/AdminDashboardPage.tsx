@@ -518,11 +518,11 @@ export const AdminDashboardPage: React.FC = () => {
     | 'taxes'
   >('dashboard');
 
-  // Gateway Settings State (AvenPay & HyperCash)
+  // Gateway Settings State (AvenPay & VenoPay)
   const [gatewaySettings, setGatewaySettings] = useState<{
-    activeGateway: 'avenpay' | 'hypercash';
+    activeGateway: 'avenpay' | 'venopay';
     avenpay: { apiKey: string; tokenizationKey: string; webhookSecret: string };
-    hypercash: { secretKey: string; publicKey: string };
+    venopay: { apiKey: string; accountId: string };
   }>({
     activeGateway: 'avenpay',
     avenpay: {
@@ -530,9 +530,9 @@ export const AdminDashboardPage: React.FC = () => {
       tokenizationKey: 'BhW96MDXe6rXkQIsRrNdzxcglF-2QMXeA5BBhZmcxHw',
       webhookSecret: 'a396e7a7fdc66d3fcfe3b21ac7f83f52761d42a85cfe0155846e7a65acc7f54c'
     },
-    hypercash: {
-      secretKey: 'sk_643002c4cb2675159b5124a7bff9614e6c90e0c0',
-      publicKey: 'pk_8b4c8fb57c1eab77b22ab9654538ccc32266a109'
+    venopay: {
+      apiKey: 'veno_live_87f38b23b9b66f651e4b29b58f86e2a5845b486e685601c7',
+      accountId: '019fe90c-c9e7-7518-ae22-700751c0f7d1'
     }
   });
   const [isSavingGateway, setIsSavingGateway] = useState<boolean>(false);
@@ -1100,9 +1100,9 @@ export const AdminDashboardPage: React.FC = () => {
         const gData = await gatewayRes.value.json();
         setGatewaySettings((prev) => ({
           ...prev,
-          activeGateway: (gData.activeGateway === 'hypercash' ? 'hypercash' : 'avenpay'),
+          activeGateway: (gData.activeGateway === 'venopay' ? 'venopay' : 'avenpay'),
           avenpay: { ...prev.avenpay, ...(gData.avenpay || {}) },
-          hypercash: { ...prev.hypercash, ...(gData.hypercash || {}) }
+          venopay: { ...prev.venopay, ...(gData.venopay || {}) }
         }));
       }
 
@@ -2207,9 +2207,9 @@ export const AdminDashboardPage: React.FC = () => {
             <span
               className="cc-nav-badge"
               style={{
-                color: gatewaySettings.activeGateway === 'avenpay' ? '#84cc16' : '#10b981',
-                borderColor: gatewaySettings.activeGateway === 'avenpay' ? '#84cc16' : '#10b981',
-                background: gatewaySettings.activeGateway === 'avenpay' ? 'rgba(132, 204, 22, 0.15)' : 'rgba(16, 185, 129, 0.15)'
+                color: gatewaySettings.activeGateway === 'avenpay' ? '#84cc16' : '#f97316',
+                borderColor: gatewaySettings.activeGateway === 'avenpay' ? '#84cc16' : '#f97316',
+                background: gatewaySettings.activeGateway === 'avenpay' ? 'rgba(132, 204, 22, 0.15)' : 'rgba(249, 115, 22, 0.15)'
               }}
             >
               {gatewaySettings.activeGateway.toUpperCase()}
@@ -5871,7 +5871,7 @@ export const AdminDashboardPage: React.FC = () => {
                   <div style={{ fontSize: '10px', color: '#64748b', marginTop: '4px' }}>
                     {gatewaySettings.activeGateway === 'avenpay'
                       ? 'https://miraclebrasil.com/api/webhooks/avenpay'
-                      : 'https://miraclebrasil.com/api/webhooks/hypercash'}
+                      : 'https://miraclebrasil.com/api/webhooks/venopay'}
                   </div>
                 </div>
               </div>
@@ -5920,19 +5920,19 @@ export const AdminDashboardPage: React.FC = () => {
                         fontSize: '11px',
                         fontWeight: 800,
                         letterSpacing: '0.05em',
-                        background: gatewaySettings.activeGateway === 'avenpay' ? 'rgba(132, 204, 22, 0.2)' : 'rgba(16, 185, 129, 0.2)',
-                        color: gatewaySettings.activeGateway === 'avenpay' ? '#84cc16' : '#10b981',
-                        border: `1px solid ${gatewaySettings.activeGateway === 'avenpay' ? 'rgba(132, 204, 22, 0.4)' : 'rgba(16, 185, 129, 0.4)'}`
+                        background: gatewaySettings.activeGateway === 'avenpay' ? 'rgba(132, 204, 22, 0.2)' : 'rgba(249, 115, 22, 0.2)',
+                        color: gatewaySettings.activeGateway === 'avenpay' ? '#84cc16' : '#f97316',
+                        border: `1px solid ${gatewaySettings.activeGateway === 'avenpay' ? 'rgba(132, 204, 22, 0.4)' : 'rgba(249, 115, 22, 0.4)'}`
                       }}
                     >
-                      💚 GATEWAY ATIVO: {gatewaySettings.activeGateway.toUpperCase()}
+                      {gatewaySettings.activeGateway === 'avenpay' ? '💚' : '🔥'} GATEWAY ATIVO: {gatewaySettings.activeGateway.toUpperCase()}
                     </span>
                   </div>
                 </div>
 
                 <div style={{ padding: '24px' }}>
                   <p style={{ color: '#94a3b8', fontSize: '13px', margin: '0 0 24px 0', lineHeight: 1.5 }}>
-                    Configure os provedores de pagamento Pix do checkout da Miracle. A <strong style={{ color: '#84cc16' }}>AvenPay</strong> está definida como o gateway <strong style={{ color: '#84cc16' }}>principal</strong> ativo, com a <strong style={{ color: '#10b981' }}>HyperCash</strong> disponível para alternância imediata e contingência. Clique no card desejado para alternar o gateway ativo e clique em salvar.
+                    Configure os provedores de pagamento Pix do checkout da Miracle. A <strong style={{ color: '#84cc16' }}>AvenPay</strong> está definida como o gateway <strong style={{ color: '#84cc16' }}>principal</strong> ativo, com a <strong style={{ color: '#f97316' }}>VenoPay</strong> configurada como <strong style={{ color: '#f97316' }}>secundária</strong> (fallback automático e alternância imediata). Clique no card desejado para alternar o gateway ativo e clique em salvar.
                   </p>
 
                   <form onSubmit={handleSaveGatewaySettings}>
@@ -6060,12 +6060,12 @@ export const AdminDashboardPage: React.FC = () => {
                         </div>
                       </div>
 
-                      {/* Card 1: HyperCash */}
+                      {/* Card 1: VenoPay (Secundária) */}
                       <div
-                        onClick={() => setGatewaySettings(prev => ({ ...prev, activeGateway: 'hypercash' }))}
+                        onClick={() => setGatewaySettings(prev => ({ ...prev, activeGateway: 'venopay' }))}
                         style={{
-                          border: `2px solid ${gatewaySettings.activeGateway === 'hypercash' ? '#10b981' : 'rgba(255, 255, 255, 0.08)'}`,
-                          background: gatewaySettings.activeGateway === 'hypercash' ? 'rgba(16, 185, 129, 0.05)' : 'rgba(15, 23, 42, 0.4)',
+                          border: `2px solid ${gatewaySettings.activeGateway === 'venopay' ? '#f97316' : 'rgba(255, 255, 255, 0.08)'}`,
+                          background: gatewaySettings.activeGateway === 'venopay' ? 'rgba(249, 115, 22, 0.05)' : 'rgba(15, 23, 42, 0.4)',
                           borderRadius: '10px',
                           padding: '20px',
                           cursor: 'pointer',
@@ -6078,56 +6078,56 @@ export const AdminDashboardPage: React.FC = () => {
                             <input
                               type="radio"
                               name="activeGateway"
-                              checked={gatewaySettings.activeGateway === 'hypercash'}
-                              onChange={() => setGatewaySettings(prev => ({ ...prev, activeGateway: 'hypercash' }))}
-                              style={{ accentColor: '#10b981', cursor: 'pointer', width: '18px', height: '18px' }}
+                              checked={gatewaySettings.activeGateway === 'venopay'}
+                              onChange={() => setGatewaySettings(prev => ({ ...prev, activeGateway: 'venopay' }))}
+                              style={{ accentColor: '#f97316', cursor: 'pointer', width: '18px', height: '18px' }}
                             />
-                            <span style={{ fontSize: '20px' }}>💚</span>
-                            <span style={{ color: '#fff', fontWeight: 700, fontSize: '16px', letterSpacing: '-0.01em' }}>HyperCash</span>
+                            <span style={{ fontSize: '20px' }}>🔥</span>
+                            <span style={{ color: '#fff', fontWeight: 700, fontSize: '16px', letterSpacing: '-0.01em' }}>VenoPay</span>
                           </div>
                           <span style={{
                             fontSize: '10px',
                             padding: '2px 8px',
                             borderRadius: '4px',
-                            background: gatewaySettings.activeGateway === 'hypercash' ? 'rgba(16, 185, 129, 0.2)' : 'rgba(255, 255, 255, 0.08)',
-                            color: gatewaySettings.activeGateway === 'hypercash' ? '#10b981' : '#94a3b8',
+                            background: gatewaySettings.activeGateway === 'venopay' ? 'rgba(249, 115, 22, 0.2)' : 'rgba(255, 255, 255, 0.08)',
+                            color: gatewaySettings.activeGateway === 'venopay' ? '#f97316' : '#94a3b8',
                             fontWeight: 700
                           }}>
-                            {gatewaySettings.activeGateway === 'hypercash' ? 'ATIVO (PRINCIPAL)' : 'CLIQUE P/ ATIVAR'}
+                            {gatewaySettings.activeGateway === 'venopay' ? 'ATIVO (PRINCIPAL)' : 'SECUNDÁRIA (CONTINGÊNCIA)'}
                           </span>
                         </div>
 
                         <p style={{ fontSize: '12px', color: '#94a3b8', margin: '0 0 16px 0', lineHeight: 1.4 }}>
-                          Gateway principal HyperCash com liquidação instantânea via Pix, alta taxa de aprovação e conciliação em tempo real.
+                          Gateway secundário VenoPay com geração instantânea de QR Code Pix, contingência automática caso a AvenPay falhe e conciliação via webhook.
                         </p>
 
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }} onClick={e => e.stopPropagation()}>
                           <div className="cc-input-group">
-                            <label className="cc-input-label">SECRET KEY</label>
+                            <label className="cc-input-label">API KEY (VENOPAY)</label>
                             <input
                               type="text"
                               className="cc-input-field"
-                              value={gatewaySettings.hypercash?.secretKey || ''}
+                              value={gatewaySettings.venopay?.apiKey || ''}
                               onChange={(e) => setGatewaySettings(prev => ({
                                 ...prev,
-                                hypercash: { ...prev.hypercash, secretKey: e.target.value }
+                                venopay: { ...prev.venopay, apiKey: e.target.value }
                               }))}
-                              placeholder="sk_..."
+                              placeholder="veno_live_..."
                               style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '11px' }}
                             />
                           </div>
 
                           <div className="cc-input-group">
-                            <label className="cc-input-label">PUBLIC KEY</label>
+                            <label className="cc-input-label">ACCOUNT ID</label>
                             <input
                               type="text"
                               className="cc-input-field"
-                              value={gatewaySettings.hypercash?.publicKey || ''}
+                              value={gatewaySettings.venopay?.accountId || ''}
                               onChange={(e) => setGatewaySettings(prev => ({
                                 ...prev,
-                                hypercash: { ...prev.hypercash, publicKey: e.target.value }
+                                venopay: { ...prev.venopay, accountId: e.target.value }
                               }))}
-                              placeholder="pk_..."
+                              placeholder="019fe90c-..."
                               style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '11px' }}
                             />
                           </div>
@@ -6135,18 +6135,18 @@ export const AdminDashboardPage: React.FC = () => {
                           {/* Webhook Box */}
                           <div style={{ background: 'rgba(0, 0, 0, 0.3)', padding: '10px 12px', borderRadius: '6px', border: '1px solid rgba(255, 255, 255, 0.06)' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                              <span style={{ fontSize: '10px', color: '#64748b', fontWeight: 700 }}>URL DO WEBHOOK HYPERCASH:</span>
+                              <span style={{ fontSize: '10px', color: '#64748b', fontWeight: 700 }}>URL DO WEBHOOK VENOPAY:</span>
                               <button
                                 type="button"
                                 onClick={() => {
-                                  navigator.clipboard.writeText('https://miraclebrasil.com/api/webhooks/hypercash');
-                                  setCopiedGatewayWebhook('hypercash');
+                                  navigator.clipboard.writeText('https://miraclebrasil.com/api/webhooks/venopay');
+                                  setCopiedGatewayWebhook('venopay');
                                   setTimeout(() => setCopiedGatewayWebhook(null), 2500);
                                 }}
                                 style={{
                                   background: 'none',
                                   border: 'none',
-                                  color: copiedGatewayWebhook === 'hypercash' ? '#10b981' : '#10b981',
+                                  color: copiedGatewayWebhook === 'venopay' ? '#10b981' : '#f97316',
                                   cursor: 'pointer',
                                   fontSize: '11px',
                                   display: 'flex',
@@ -6155,12 +6155,12 @@ export const AdminDashboardPage: React.FC = () => {
                                   padding: 0
                                 }}
                               >
-                                {copiedGatewayWebhook === 'hypercash' ? <CheckCheck size={13} /> : <Copy size={13} />}
-                                {copiedGatewayWebhook === 'hypercash' ? 'Copiado!' : 'Copiar'}
+                                {copiedGatewayWebhook === 'venopay' ? <CheckCheck size={13} /> : <Copy size={13} />}
+                                {copiedGatewayWebhook === 'venopay' ? 'Copiado!' : 'Copiar'}
                               </button>
                             </div>
                             <code style={{ fontSize: '11px', color: '#cbd5e1', wordBreak: 'break-all', fontFamily: 'JetBrains Mono, monospace' }}>
-                              https://miraclebrasil.com/api/webhooks/hypercash
+                              https://miraclebrasil.com/api/webhooks/venopay
                             </code>
                           </div>
                         </div>
