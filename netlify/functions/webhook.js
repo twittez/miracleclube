@@ -95,7 +95,7 @@ exports.handler = async (event) => {
       });
 
       // 5. Dispatch Meta CAPI Purchase Server-Side (with deduplication guard)
-      const META_PIXEL_ID = process.env.META_PIXEL_ID || process.env.VITE_META_PIXEL_ID || '1542138324635601';
+      const META_PIXEL_ID = process.env.META_PIXEL_ID || process.env.VITE_META_PIXEL_ID || '1508858701135536';
       const META_CAPI_ACCESS_TOKEN = process.env.META_CAPI_ACCESS_TOKEN || process.env.META_ACCESS_TOKEN || '';
       const META_TEST_EVENT_CODE = process.env.META_TEST_EVENT_CODE || '';
 

@@ -5,7 +5,7 @@ declare global {
   }
 }
 
-export const META_PIXEL_ID = "1542138324635601";
+export const META_PIXEL_ID = "1508858701135536";
 
 let isInitialized = false;
 
