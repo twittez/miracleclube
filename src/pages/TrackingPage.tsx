@@ -96,7 +96,7 @@ export const TrackingPage: React.FC<TrackingPageProps> = ({ initialCode = "", on
         >
           <ArrowLeft size={18} /> Loja
         </button>
-        <img src="/images/checkout/logo.png" alt="MIRACLE" className="checkout-header__logo" />
+        <img src="/images/checkout/logo.webp" alt="MIRACLE" className="checkout-header__logo" />
       </header>
 
       <main className="checkout-body">

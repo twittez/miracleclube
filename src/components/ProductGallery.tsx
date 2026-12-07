@@ -103,7 +103,13 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
             onClick={() => handleSelect(idx)}
             aria-label={`Ver imagem ${idx + 1}`}
           >
-            <img src={img} alt={`${productName} thumbnail ${idx + 1}`} className="product-gallery__thumb-img" />
+            <img
+              src={img}
+              alt={`${productName} thumbnail ${idx + 1}`}
+              className="product-gallery__thumb-img"
+              loading={idx < 3 ? "eager" : "lazy"}
+              decoding="async"
+            />
           </button>
         ))}
       </div>
@@ -157,7 +163,13 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
               onClick={() => handleSelect(idx)}
               aria-label={`Ver imagem ${idx + 1}`}
             >
-              <img src={img} alt={`${productName} thumbnail ${idx + 1}`} className="product-gallery__thumb-img" />
+              <img
+              src={img}
+              alt={`${productName} thumbnail ${idx + 1}`}
+              className="product-gallery__thumb-img"
+              loading={idx < 3 ? "eager" : "lazy"}
+              decoding="async"
+            />
             </button>
           ))}
         </div>

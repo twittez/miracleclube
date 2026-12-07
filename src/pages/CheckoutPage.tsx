@@ -112,7 +112,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigateToThankYou
       name: "Sutiã Fit Premium em Gel Sem aros",
       desc: "Conforto em gel sem aros",
       price: 29.90,
-      image: "/assets/orderbump-bra.png",
+      image: "/assets/orderbump-bra.webp",
       isShield: false,
       hasVariants: true,
     },
@@ -122,7 +122,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigateToThankYou
       name: "Calcinhas FitLax™ - Empina BumBum",
       desc: "Modela a cintura e empina o bumbum",
       price: 24.90,
-      image: "/assets/orderbump-calcinha.png",
+      image: "/assets/orderbump-calcinha.webp",
       isShield: false,
       hasVariants: true,
     },
@@ -495,7 +495,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigateToThankYou
             </button>
           )
         )}
-        <img src="/images/checkout/logo.png" alt="MIRACLE" className="checkout-header__logo" />
+        <img src="/images/checkout/logo.webp" alt="MIRACLE" className="checkout-header__logo" />
       </header>
 
       {/* 10-Minute Urgency Timer Banner */}

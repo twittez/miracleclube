@@ -315,7 +315,7 @@ export const ThankYouPage: React.FC<ThankYouPageProps> = ({
   return (
     <div className="checkout-container">
       <header className="checkout-header">
-        <img src="/images/checkout/logo.png" alt="MIRACLE" className="checkout-header__logo" />
+        <img src="/images/checkout/logo.webp" alt="MIRACLE" className="checkout-header__logo" />
       </header>
 
       <main className="checkout-body">

@@ -107,16 +107,16 @@ export const product: ProductData = {
   rating: 4.9,
   reviewCount: 384,
   images: [
-    "/images/product/ref_02.png",
-    "/images/product/ref_01.png",
-    "/images/product/ref_03.png",
-    "/images/product/ref_04.png",
-    "/images/product/ref_05.png",
-    "/images/product/ref_06.png",
-    "/images/product/ref_07.png",
-    "/images/product/ref_08.png",
-    "/images/product/ref_09.png",
-    "/images/product/ref_10.png"
+    "/images/product/ref_02.webp",
+    "/images/product/ref_01.webp",
+    "/images/product/ref_03.webp",
+    "/images/product/ref_04.webp",
+    "/images/product/ref_05.webp",
+    "/images/product/ref_06.webp",
+    "/images/product/ref_07.webp",
+    "/images/product/ref_08.webp",
+    "/images/product/ref_09.webp",
+    "/images/product/ref_10.webp"
   ],
   variations: [
     { id: "preto", name: "Preto", colorCode: "#111111", imageIndex: 0 },
@@ -186,7 +186,7 @@ export const product: ProductData = {
         "Costuras ultra planas imperceptíveis sob vestidos e calças",
         "Reforço duplo no abdômen e sustentação anatômica no busto"
       ],
-      image: "/images/product/ref_01.png",
+      image: "/images/product/ref_01.webp",
       imagePosition: "right",
       bgStyle: "white"
     },
@@ -201,7 +201,7 @@ export const product: ProductData = {
         "Abertura higiênica inferior com toque suave",
         "Não marca e valoriza o caimento das roupas mais sofisticadas"
       ],
-      image: "/images/product/ref_03.png",
+      image: "/images/product/ref_03.webp",
       imagePosition: "left",
       bgStyle: "light"
     },
@@ -216,7 +216,7 @@ export const product: ProductData = {
         "Excelente sustentação lombar para quem passa horas sentada",
         "Durabilidade extrema após dezenas de lavagens"
       ],
-      image: "/images/product/ref_04.png",
+      image: "/images/product/ref_04.webp",
       imagePosition: "right",
       bgStyle: "white"
     }
