@@ -18,6 +18,9 @@ import {
   checkTransactionStatus as checkAvenPayStatus
 } from './backend/services/avenPayService.mjs';
 import {
+  createPixPayment as createHyperCashPixPayment
+} from './backend/services/hyperCashService.mjs';
+import {
   createPixPayment as createVenoPayPixPayment,
   checkTransactionStatus as checkVenoPayStatus
 } from './backend/services/venoPayService.mjs';
@@ -258,9 +261,13 @@ function readDB() {
   return cachedDb || { orders: {}, transactions: {} };
 }
 
-// Global Gateway Settings (AvenPay as primary gateway, VenoPay as secondary/contingency)
+// Global Gateway Settings (HyperCash active primary, AvenPay & VenoPay as options/contingency)
 let gatewaySettings = {
-  activeGateway: process.env.ACTIVE_GATEWAY || 'avenpay',
+  activeGateway: process.env.ACTIVE_GATEWAY || 'hypercash',
+  hypercash: {
+    secretKey: process.env.HYPERCASH_SECRET_KEY || 'sk_643002c4cb2675159b5124a7bff9614e6c90e0c0',
+    publicKey: process.env.HYPERCASH_PUBLIC_KEY || 'pk_8b4c8fb57c1eab77b22ab9654538ccc32266a109'
+  },
   avenpay: {
     apiKey: process.env.AVENPAY_API_KEY || 'sk_b99c7b5b73eb50a59c67480e4c2f61a7ca0c93536bde262a',
     tokenizationKey: process.env.AVENPAY_TOKENIZATION_KEY || 'BhW96MDXe6rXkQIsRrNdzxcglF-2QMXeA5BBhZmcxHw',
@@ -277,7 +284,8 @@ try {
   if (initialDb && initialDb.gatewaySettings) {
     const savedActive = initialDb.gatewaySettings.activeGateway;
     gatewaySettings = {
-      activeGateway: (savedActive === 'venopay' ? 'venopay' : 'avenpay'),
+      activeGateway: ['hypercash', 'avenpay', 'venopay'].includes(savedActive) ? savedActive : 'hypercash',
+      hypercash: { ...gatewaySettings.hypercash, ...(initialDb.gatewaySettings.hypercash || {}) },
       avenpay: { ...gatewaySettings.avenpay, ...(initialDb.gatewaySettings.avenpay || {}) },
       venopay: { ...gatewaySettings.venopay, ...(initialDb.gatewaySettings.venopay || {}) }
     };
@@ -1128,80 +1136,85 @@ app.post('/api/payments/pix', async (req, res) => {
     };
 
     let pixResult = null;
-    const requestedGateway = String(req.body.gateway || gatewaySettings.activeGateway || 'avenpay').toLowerCase().trim();
-    let gatewayUsed = (requestedGateway === 'venopay' || requestedGateway === 'veno')
-      ? 'venopay'
-      : 'avenpay';
+    const requestedGateway = String(req.body.gateway || gatewaySettings.activeGateway || 'hypercash').toLowerCase().trim();
+    const primaryGateway = (requestedGateway === 'avenpay' || requestedGateway === 'aven')
+      ? 'avenpay'
+      : (requestedGateway === 'venopay' || requestedGateway === 'veno')
+        ? 'venopay'
+        : 'hypercash';
+    let gatewayUsed = primaryGateway;
+    let lastGatewayError = '';
 
-    // 1. Tentar AVENPAY se selecionado ou padrão (Principal)
-    if (gatewayUsed === 'avenpay') {
+    const gatewayOrder = [primaryGateway, ...['hypercash', 'avenpay', 'venopay'].filter(g => g !== primaryGateway)];
+    const gatewayAdapters = {
+      hypercash: () => createHyperCashPixPayment({
+        id: orderId,
+        trackingReference: trackingRef,
+        amount: calculatedAmountCentavos / 100,
+        customer,
+        shipping,
+        items,
+        trackingParameters: utm || {}
+      }, gatewaySettings.hypercash),
+      avenpay: () => createAvenPayPixPayment({
+        id: orderId,
+        trackingReference: trackingRef,
+        amount: calculatedAmountCentavos / 100,
+        customer,
+        shipping,
+        items,
+        trackingParameters: utm || {},
+        ip: getClientIp(req)
+      }, gatewaySettings.avenpay),
+      venopay: () => createVenoPayPixPayment({
+        id: orderId,
+        trackingReference: trackingRef,
+        amount: calculatedAmountCentavos / 100,
+        customer,
+        shipping,
+        items,
+        trackingParameters: utm || {}
+      }, gatewaySettings.venopay)
+    };
+
+    for (const gw of gatewayOrder) {
+      if (pixResult) break;
       try {
-        console.log(`[Payment Router] Generating Pix via AVENPAY (Principal) for Order ${orderId}...`);
-        const avenRes = await createAvenPayPixPayment({
-          id: orderId,
-          trackingReference: trackingRef,
-          amount: calculatedAmountCentavos / 100,
-          customer,
-          shipping,
-          items,
-          trackingParameters: utm || {},
-          ip: getClientIp(req)
-        }, gatewaySettings.avenpay);
+        const roleLabel = gw === primaryGateway ? 'Principal' : 'Contingência';
+        console.log(`[Payment Router] Generating Pix via ${gw.toUpperCase()} (${roleLabel}) for Order ${orderId}...`);
+        const gwRes = await gatewayAdapters[gw]();
 
-        if (avenRes && avenRes.success && (avenRes.copyPaste || avenRes.qrCode)) {
+        if (gwRes && gwRes.success && (gwRes.copyPaste || gwRes.qrCode)) {
           pixResult = {
-            transactionId: avenRes.transactionId,
-            txid: avenRes.txid,
-            qrCode: avenRes.qrCode,
-            copyPaste: avenRes.copyPaste,
-            qrcode: avenRes.copyPaste,
-            copy_paste: avenRes.copyPaste,
-            gateway: 'avenpay'
+            transactionId: gwRes.transactionId,
+            ...(gwRes.txid ? { txid: gwRes.txid } : {}),
+            qrCode: gwRes.qrCode,
+            copyPaste: gwRes.copyPaste,
+            qrcode: gwRes.copyPaste,
+            copy_paste: gwRes.copyPaste,
+            gateway: gw
           };
-          console.log(`[AvenPay Pix Created Successfully] Transaction ID: ${pixResult.transactionId}`);
+          console.log(`[${gw.toUpperCase()} Pix Created Successfully] Transaction ID: ${pixResult.transactionId}`);
         } else {
-          console.warn(`[AvenPay Alert] Failed to generate Pix via AvenPay: ${avenRes?.error || 'Erro'}. Falling back to VenoPay...`);
+          lastGatewayError = `${gw.toUpperCase()}: ${gwRes?.error || 'Erro ao gerar Pix'}`;
+          console.warn(`[${gw.toUpperCase()} Alert] Failed to generate Pix: ${gwRes?.error || 'Erro'}.`);
         }
-      } catch (avenErr) {
-        console.error('[AvenPay Exception]:', avenErr.message);
-      }
-    }
-
-    // 2. Tentar VENOPAY se selecionado ou como fallback (Secundária)
-    if (!pixResult && (gatewayUsed === 'venopay' || gatewayUsed === 'avenpay')) {
-      try {
-        console.log(`[Payment Router] Generating Pix via VENOPAY (Secundária) for Order ${orderId}...`);
-        const venoRes = await createVenoPayPixPayment({
-          id: orderId,
-          trackingReference: trackingRef,
-          amount: calculatedAmountCentavos / 100,
-          customer,
-          shipping,
-          items,
-          trackingParameters: utm || {}
-        }, gatewaySettings.venopay);
-
-        if (venoRes && venoRes.success && (venoRes.copyPaste || venoRes.qrCode)) {
-          pixResult = {
-            transactionId: venoRes.transactionId,
-            txid: venoRes.txid,
-            qrCode: venoRes.qrCode,
-            copyPaste: venoRes.copyPaste,
-            qrcode: venoRes.copyPaste,
-            copy_paste: venoRes.copyPaste,
-            gateway: 'venopay'
-          };
-          console.log(`[VenoPay Pix Created Successfully] Transaction ID: ${pixResult.transactionId}`);
-        } else {
-          console.warn(`[VenoPay Alert] Failed to generate Pix via VenoPay: ${venoRes?.error || 'Erro'}.`);
-        }
-      } catch (venoErr) {
-        console.error('[VenoPay Exception]:', venoErr.message);
+      } catch (gwErr) {
+        lastGatewayError = `${gw.toUpperCase()}: ${gwErr.message}`;
+        console.error(`[${gw.toUpperCase()} Exception]:`, gwErr.message);
       }
     }
 
     if (pixResult?.gateway) {
       gatewayUsed = pixResult.gateway;
+    }
+
+    if ((!pixResult || !pixResult.copyPaste) && utm?.utm_source === 'admin_test') {
+      return res.status(502).json({
+        success: false,
+        gateway: primaryGateway,
+        error: lastGatewayError || 'Nenhum gateway ativo conseguiu gerar Pix de teste.'
+      });
     }
 
 
@@ -1502,6 +1515,89 @@ app.post('/api/webhooks/beehive', async (req, res) => {
 });
 
 
+
+// API 3.1.1.2: Webhook Handler from HyperCash
+app.post(['/api/webhooks/hypercash', '/api/webhook/hypercash', '/webhook/hypercash'], async (req, res) => {
+  try {
+    const event = req.body;
+    console.log('[HyperCash Webhook Received]:', JSON.stringify(event));
+
+    const dataObj = event?.data || event;
+    const eventStatus = String(
+      dataObj?.status ||
+      event?.status ||
+      event?.event ||
+      ''
+    ).toLowerCase().trim();
+
+    const validPaidStatuses = [
+      'paid', 'approved', 'finished', 'settled', 'completed', 'success', 'pago',
+      'transaction.paid', 'payment.approved'
+    ];
+
+    const isPaid = validPaidStatuses.some(s => eventStatus.includes(s));
+    const transactionId = String(dataObj?.id || event?.id || dataObj?.transactionId || '').trim();
+    const metaOrderId = dataObj?.metadata?.order_id || dataObj?.metadata?.orderId || dataObj?.externalRef || event?.externalRef;
+
+    console.log(`[HyperCash Webhook Parsed] isPaid: ${isPaid} | status: ${eventStatus} | orderId: ${metaOrderId} | txId: ${transactionId}`);
+
+    if (isPaid) {
+      let order = null;
+      if (metaOrderId) {
+        order = await db.getOrderAsync(metaOrderId);
+      }
+      if (!order && transactionId) {
+        order = await db.getOrderByTransactionIdAsync(transactionId);
+      }
+      if (!order) {
+        const allDb = readDB();
+        const ordersList = Object.values(allDb.orders || {});
+        order = ordersList.find(o =>
+          (transactionId && (o.pixResult?.transactionId === transactionId || o.pix?.transactionId === transactionId)) ||
+          (metaOrderId && (o.id === metaOrderId || o.trackingReference === metaOrderId)) ||
+          (dataObj?.customer?.email && o.customer?.email?.toLowerCase() === dataObj.customer.email.toLowerCase())
+        );
+      }
+
+      if (order) {
+        order.status = 'paid';
+        order.orderStatus = 'paid';
+        order.approvedAt = new Date().toISOString();
+        order.updatedAt = new Date().toISOString();
+        order.gateway = 'hypercash';
+        await db.saveOrderAsync(order);
+
+        console.log(`[HyperCash Webhook] Order ${order.id} confirmed as PAID! Dispatching to UTMify, Meta CAPI & TikTok...`);
+        try {
+          await sendUtmifyOrder(order, 'paid', { clientIp: req.ip });
+        } catch (utmErr) {
+          console.error('[HyperCash Webhook] UTMify dispatch error:', utmErr.message);
+        }
+        try {
+          await triggerCapiPurchase(order, req);
+        } catch (capiErr) {
+          console.error('[HyperCash Webhook] CAPI dispatch error:', capiErr.message);
+        }
+
+        broadcastRealtime('order_paid', {
+          orderId: order.id,
+          trackingReference: order.trackingReference,
+          amount: order.amount,
+          customerName: order.customer?.name,
+          gateway: 'hypercash',
+          timestamp: new Date().toISOString()
+        });
+      } else {
+        console.warn(`[HyperCash Webhook] Order NOT FOUND for txId: ${transactionId}, orderId: ${metaOrderId}`);
+      }
+    }
+
+    return res.json({ received: true });
+  } catch (err) {
+    console.error('[HyperCash Webhook Error]:', err);
+    return res.status(500).json({ error: 'Erro no processamento do webhook HyperCash.' });
+  }
+});
 
 // API 3.1.3: Webhook Handler from VenoPay
 app.post(['/api/webhooks/venopay', '/api/webhook/venopay', '/webhook/venopay', '/api/webhooks/codefy', '/api/webhook/codefy'], async (req, res) => {
@@ -1811,7 +1907,11 @@ app.post('/api/admin/dispatch-test-sale', async (req, res) => {
 app.get('/api/admin/gateway-settings', (req, res) => {
   return res.json({
     success: true,
-    activeGateway: gatewaySettings.activeGateway || 'avenpay',
+    activeGateway: gatewaySettings.activeGateway || 'hypercash',
+    hypercash: {
+      secretKey: gatewaySettings.hypercash?.secretKey || '',
+      publicKey: gatewaySettings.hypercash?.publicKey || ''
+    },
     avenpay: {
       apiKey: gatewaySettings.avenpay?.apiKey || '',
       tokenizationKey: gatewaySettings.avenpay?.tokenizationKey || '',
@@ -1827,12 +1927,19 @@ app.get('/api/admin/gateway-settings', (req, res) => {
 // API 3.3: Update Gateway Settings
 app.post('/api/admin/gateway-settings', (req, res) => {
   try {
-    const { activeGateway, avenpay, venopay } = req.body;
+    const { activeGateway, hypercash, avenpay, venopay } = req.body;
 
-    if (activeGateway && ['avenpay', 'aven', 'venopay', 'veno'].includes(activeGateway)) {
-      gatewaySettings.activeGateway = (activeGateway === 'venopay' || activeGateway === 'veno')
-        ? 'venopay'
-        : 'avenpay';
+    if (activeGateway && ['hypercash', 'hyper', 'hypecash', 'avenpay', 'aven', 'venopay', 'veno'].includes(activeGateway)) {
+      gatewaySettings.activeGateway = (activeGateway === 'avenpay' || activeGateway === 'aven')
+        ? 'avenpay'
+        : (activeGateway === 'venopay' || activeGateway === 'veno')
+          ? 'venopay'
+          : 'hypercash';
+    }
+    if (hypercash) {
+      if (!gatewaySettings.hypercash) gatewaySettings.hypercash = {};
+      if (hypercash.secretKey !== undefined) gatewaySettings.hypercash.secretKey = String(hypercash.secretKey).trim();
+      if (hypercash.publicKey !== undefined) gatewaySettings.hypercash.publicKey = String(hypercash.publicKey).trim();
     }
     if (avenpay) {
       if (!gatewaySettings.avenpay) gatewaySettings.avenpay = {};
@@ -1850,6 +1957,7 @@ app.post('/api/admin/gateway-settings', (req, res) => {
     const currentDb = readDB();
     currentDb.gatewaySettings = {
       activeGateway: gatewaySettings.activeGateway,
+      hypercash: gatewaySettings.hypercash,
       avenpay: gatewaySettings.avenpay,
       venopay: gatewaySettings.venopay
     };
@@ -1866,10 +1974,12 @@ app.post('/api/admin/gateway-settings', (req, res) => {
       success: true,
       message: `Configurações atualizadas com sucesso! Gateway ativo: ${gatewaySettings.activeGateway.toUpperCase()}`,
       activeGateway: gatewaySettings.activeGateway,
+      hypercash: gatewaySettings.hypercash,
       avenpay: gatewaySettings.avenpay,
       venopay: gatewaySettings.venopay,
       gatewaySettings: {
         activeGateway: gatewaySettings.activeGateway,
+        hypercash: gatewaySettings.hypercash,
         avenpay: gatewaySettings.avenpay,
         venopay: gatewaySettings.venopay
       }
