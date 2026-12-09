@@ -1239,7 +1239,10 @@ app.post('/api/payments/pix', async (req, res) => {
       trackingReference: trackingRef,
       status: 'pending_payment',
       orderStatus: 'pending_payment',
-      customer,
+      customer: {
+        ...customer,
+        ip: customer?.ip || clientIp
+      },
       shipping,
       items: beehiveItems || items || [],
       amount: calculatedAmountCentavos / 100,
@@ -1257,7 +1260,7 @@ app.post('/api/payments/pix', async (req, res) => {
 
     // Dispatch PENDING Event Server-Side to UTMify
     try {
-      await sendUtmifyOrder(orderRecord, 'waiting_payment', { clientIp: req.ip });
+      await sendUtmifyOrder(orderRecord, 'waiting_payment', { clientIp });
     } catch (utmErr) {
       console.error('[Express Pix] UTMify Pending Order Dispatch Error:', utmErr.message);
     }
@@ -1792,7 +1795,7 @@ app.post(['/api/webhooks/avenpay', '/api/webhook/avenpay', '/webhook/avenpay'], 
   }
 });
 
-// Reconcile and manually approve an order
+// Reconcile and manually approve an order from Admin Dashboard
 app.post('/api/admin/orders/:id/approve', async (req, res) => {
   try {
     const { id } = req.params;
@@ -1806,26 +1809,38 @@ app.post('/api/admin/orders/:id/approve', async (req, res) => {
       return res.status(404).json({ error: 'Pedido não encontrado.' });
     }
 
+    const nowIso = new Date().toISOString();
     order.status = 'paid';
     order.orderStatus = 'paid';
-    order.approvedAt = new Date().toISOString();
-    order.updatedAt = new Date().toISOString();
+    order.approvedAt = order.approvedAt || nowIso;
+    order.updatedAt = nowIso;
     await db.saveOrderAsync(order);
 
-    console.log(`[Manual Order Approval] Order ${order.id} approved. Dispatching to UTMify & TikTok...`);
-    await sendUtmifyOrder(order, 'paid', { clientIp: req.ip });
-    await triggerCapiPurchase(order, req);
+    console.log(`[Manual Order Approval] Order ${order.id} approved. Dispatching to UTMify, Meta CAPI & TikTok...`);
+    const utmifyResult = await sendUtmifyOrder(order, 'paid', {
+      force: true,
+      clientIp: order.customer?.ip || getClientIp(req)
+    });
+    const capiResult = await triggerCapiPurchase(order, req);
 
     broadcastRealtime('order_paid', {
       orderId: order.id,
       trackingReference: order.trackingReference,
       amount: order.amount,
       customerName: order.customer?.name,
-      gateway: order.gateway || 'beehive',
-      timestamp: new Date().toISOString()
+      gateway: order.gateway || 'hypercash',
+      timestamp: nowIso
     });
 
-    return res.json({ success: true, message: `Pedido ${order.id} aprovado com sucesso!`, order });
+    return res.json({
+      success: true,
+      orderId: order.id,
+      status: 'paid',
+      message: `Pedido ${order.id} aprovado com sucesso!`,
+      order,
+      utmify: utmifyResult,
+      capi: capiResult
+    });
   } catch (err) {
     console.error('[Manual Approve Error]:', err);
     return res.status(500).json({ error: 'Erro ao aprovar pedido.' });
@@ -2463,44 +2478,6 @@ app.get('/api/admin/orders', async (req, res) => {
   } catch (err) {
     console.error('[Admin Orders API Error]:', err);
     return res.status(500).json({ error: 'Erro ao buscar pedidos do painel admin.' });
-  }
-});
-
-// API 6: Approve Order Manually from Admin Dashboard
-app.post('/api/admin/orders/:orderId/approve', async (req, res) => {
-  try {
-    const { orderId } = req.params;
-    let order = await db.getOrderAsync(orderId);
-
-    if (!order) {
-      return res.status(404).json({ error: 'Pedido não encontrado.' });
-    }
-
-    order.status = 'paid';
-    order.orderStatus = 'paid';
-    order.approvedAt = new Date().toISOString();
-    order.updatedAt = new Date().toISOString();
-
-    await db.saveOrderAsync(order);
-
-    // Dispatch PAID Event to UTMify Server-Side
-    const utmifyResult = await sendUtmifyOrder(order, 'paid', { force: true, clientIp: req.ip });
-
-    // Trigger Meta CAPI Purchase
-    const capiResult = await triggerCapiPurchase(order, req);
-
-    console.log(`[Admin] Order ${orderId} manually APPROVED by Admin.`);
-
-    return res.json({
-      success: true,
-      orderId,
-      status: 'paid',
-      utmify: utmifyResult,
-      capi: capiResult
-    });
-  } catch (err) {
-    console.error('[Admin Approve Error]:', err);
-    return res.status(500).json({ error: 'Erro ao aprovar pedido.' });
   }
 });
 

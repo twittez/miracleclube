@@ -1,6 +1,41 @@
 const db = require('./db');
 
 const UTMIFY_API_URL = 'https://api.utmify.com.br/api-credentials/orders';
+const DEFAULT_UTMIFY_TOKEN = 'cGpxs9TwLwUy7pQKx4ghPj0PdveBRJNt1Mie';
+const LEGACY_UTMIFY_TOKENS = new Set(['FsJgKEwd4drMgkHF2zdOVRbwyH2o0C61ZGJ4']);
+
+function resolveUtmifyToken(overrideToken) {
+  if (overrideToken && String(overrideToken).trim()) {
+    return String(overrideToken).trim();
+  }
+  const envToken = String(process.env.UTMIFY_API_TOKEN || '').trim();
+  if (!envToken || LEGACY_UTMIFY_TOKENS.has(envToken)) {
+    return DEFAULT_UTMIFY_TOKEN;
+  }
+  return envToken;
+}
+
+function sanitizeIp(rawIp) {
+  if (!rawIp) return null;
+  let ip = String(rawIp).split(',')[0].trim();
+  if (ip.startsWith('::ffff:')) ip = ip.slice(7);
+  if (!ip || ip === '::1' || ip === 'unknown') return null;
+  return ip;
+}
+
+function cleanTrackingValue(val) {
+  if (val === undefined || val === null) return null;
+  const trimmed = String(val).trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function normalizePaymentMethod(rawMethod) {
+  const m = String(rawMethod || 'pix').toLowerCase().trim();
+  if (['pix', 'credit_card', 'boleto', 'paypal', 'free_price'].includes(m)) return m;
+  if (m.includes('card') || m.includes('cartao') || m.includes('credit')) return 'credit_card';
+  if (m.includes('boleto')) return 'boleto';
+  return 'pix';
+}
 
 /**
  * Format a Date object or ISO string into 'YYYY-MM-DD HH:mm:ss' (UTC)
@@ -82,51 +117,64 @@ function buildUtmifyPayload(order, mappedStatus, options = {}) {
     : [{ title: 'Cinta Body Modelador - Miracle Belt', unitPrice: totalInCents, quantity: 1 }];
 
   const products = rawItems.map((item, idx) => {
-    const itemQty = typeof item.quantity === 'number' && item.quantity > 0 ? item.quantity : 1;
+    const itemQty = typeof item.quantity === 'number' && item.quantity > 0 ? Math.round(item.quantity) : 1;
+    const rawUnit = Number(item.unitPrice ?? item.price ?? 0);
     let itemPriceInCents = totalInCents;
-    if (typeof item.unitPrice === 'number' && item.unitPrice > 0) {
-      itemPriceInCents = item.unitPrice > 1000 ? item.unitPrice : Math.round(item.unitPrice * 100);
+    if (Number.isFinite(rawUnit) && rawUnit > 0) {
+      const looksLikeReais = !Number.isInteger(rawUnit) || (rawUnit < 500 && totalInCents >= 500 && rawUnit * 100 <= totalInCents * 1.5);
+      itemPriceInCents = looksLikeReais ? Math.round(rawUnit * 100) : Math.round(rawUnit);
     }
-    
+
     return {
-      id: item.sku || item.productId || item.id || `PROD-MIRACLE-${idx + 1}`,
-      name: item.title || item.name || 'Cinta Body Modelador - Miracle Belt',
+      id: String(item.sku || item.productId || item.id || `PROD-MIRACLE-${idx + 1}`),
+      name: String(item.title || item.name || 'Cinta Body Modelador - Miracle Belt').trim(),
       planId: null,
       planName: null,
       quantity: itemQty,
-      priceInCents: itemPriceInCents
+      priceInCents: Math.max(1, itemPriceInCents)
     };
   });
 
-  const createdAtFormatted = formatUtmifyDate(order.createdAt || order.created_at);
+  const createdDateObj = new Date(order.createdAt || order.created_at || Date.now());
+  const safeCreatedObj = isNaN(createdDateObj.getTime()) ? new Date() : createdDateObj;
+  const createdAtFormatted = formatUtmifyDate(safeCreatedObj);
   const isPaid = mappedStatus === 'paid';
-  const approvedDateFormatted = isPaid ? formatUtmifyDate(order.approvedAt || order.updatedAt || order.updated_at || new Date()) : null;
+  let approvedDateFormatted = null;
+  if (isPaid) {
+    const rawApprovedObj = new Date(order.approvedAt || order.approved_at || order.updatedAt || order.updated_at || Date.now());
+    const safeApprovedObj = isNaN(rawApprovedObj.getTime()) || rawApprovedObj < safeCreatedObj
+      ? safeCreatedObj
+      : rawApprovedObj;
+    approvedDateFormatted = formatUtmifyDate(safeApprovedObj);
+  }
+
+  const resolvedIp = sanitizeIp(customer.ip) || sanitizeIp(options.clientIp) || '127.0.0.1';
 
   const payload = {
     orderId: String(order.id),
     platform: 'Miracle',
-    paymentMethod: order.paymentMethod || 'pix',
+    paymentMethod: normalizePaymentMethod(order.paymentMethod),
     status: mappedStatus,
     createdAt: createdAtFormatted,
     approvedDate: approvedDateFormatted,
     refundedAt: null,
     customer: {
-      name: customer.name || 'Cliente Miracle',
-      email: customer.email || 'cliente@miracle.com',
+      name: String(customer.name || 'Cliente Miracle').trim() || 'Cliente Miracle',
+      email: String(customer.email || 'cliente@miracle.com').trim() || 'cliente@miracle.com',
       phone: sanitizePhone(customer.phone) || '12982890411',
-      document: sanitizeDocument(customer.cpf) || null,
+      document: sanitizeDocument(customer.cpf || customer.document) || null,
       country: 'BR',
-      ip: options.clientIp || customer.ip || '127.0.0.1'
+      ip: resolvedIp
     },
     products: products,
     trackingParameters: {
-      src: utm.src || utm.utm_source || null,
-      sck: utm.sck || null,
-      utm_source: utm.utm_source || null,
-      utm_campaign: utm.utm_campaign || null,
-      utm_medium: utm.utm_medium || null,
-      utm_content: utm.utm_content || null,
-      utm_term: utm.utm_term || null
+      src: cleanTrackingValue(utm.src) || cleanTrackingValue(utm.utm_source),
+      sck: cleanTrackingValue(utm.sck),
+      utm_source: cleanTrackingValue(utm.utm_source),
+      utm_campaign: cleanTrackingValue(utm.utm_campaign),
+      utm_medium: cleanTrackingValue(utm.utm_medium),
+      utm_content: cleanTrackingValue(utm.utm_content),
+      utm_term: cleanTrackingValue(utm.utm_term)
     },
     commission: {
       totalPriceInCents: totalInCents,
@@ -145,7 +193,7 @@ function buildUtmifyPayload(order, mappedStatus, options = {}) {
  * 
  * @param {Object} order - Full order record
  * @param {string} targetStatus - 'pending' | 'waiting_payment' | 'paid' | 'approved'
- * @param {Object} options - { force: boolean, isTest: boolean, clientIp: string }
+ * @param {Object} options - { force: boolean, isTest: boolean, clientIp: string, apiToken: string }
  */
 async function sendUtmifyOrder(order, targetStatus, options = {}) {
   if (!order || !order.id) {
@@ -153,7 +201,7 @@ async function sendUtmifyOrder(order, targetStatus, options = {}) {
     return { success: false, error: 'INVALID_ORDER' };
   }
 
-  const token = process.env.UTMIFY_API_TOKEN || '';
+  const token = resolveUtmifyToken(options.apiToken);
   if (!token) {
     console.error('[MIRACLE][UTMIFY][ERROR] UTMIFY_API_TOKEN is missing in environment variables');
     return { success: false, error: 'UTMIFY_API_TOKEN_MISSING' };

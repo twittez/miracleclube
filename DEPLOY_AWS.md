@@ -81,7 +81,7 @@ SUPABASE_ANON_KEY=sua_chave_anon_aqui
 SUPABASE_SERVICE_ROLE_KEY=sua_chave_service_role_aqui
 
 # UTMify API Server-Side
-UTMIFY_API_TOKEN=FsJgKEwd4drMgkHF2zdOVRbwyH2o0C61ZGJ4
+UTMIFY_API_TOKEN=cGpxs9TwLwUy7pQKx4ghPj0PdveBRJNt1Mie
 BACKFILL_SECRET=miracle_backfill_2026_sec
 
 # Gateway Beehive

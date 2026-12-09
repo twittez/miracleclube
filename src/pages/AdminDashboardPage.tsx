@@ -1346,14 +1346,22 @@ export const AdminDashboardPage: React.FC = () => {
 
     try {
       const res = await fetch(`/api/admin/orders/${orderId}/approve`, { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        alert(`Pedido ${orderId} aprovado com sucesso!`);
+        const utmifyMsg = data?.utmify?.success
+          ? 'UTMify: disparado com sucesso!'
+          : `UTMify: erro (${data?.utmify?.error || 'verifique os logs'})`;
+        alert(`Pedido ${orderId} aprovado com sucesso!\n${utmifyMsg}`);
         fetchAllData();
         if (selectedOrder?.id === orderId) {
           setSelectedOrder((prev) => (prev ? { ...prev, status: 'paid', orderStatus: 'paid' } : null));
         }
+      } else {
+        alert(data?.error || `Falha ao aprovar o pedido ${orderId}.`);
       }
-    } catch {}
+    } catch {
+      alert(`Erro de conexão ao aprovar o pedido ${orderId}.`);
+    }
   };
 
   // Dispatch Manual Sale to UTMify
@@ -1369,7 +1377,7 @@ export const AdminDashboardPage: React.FC = () => {
         body: JSON.stringify(manualSaleForm)
       });
       const data = await res.json();
-      if (res.ok && data.success) {
+      if (res.ok && data.success && data.utmify?.success !== false) {
         setDispatchResult({
           success: true,
           message: `Venda de R$ ${Number(manualSaleForm.amount).toFixed(2)} enviada com sucesso para a UTMify! (ID: ${data.orderId})`
@@ -1378,7 +1386,7 @@ export const AdminDashboardPage: React.FC = () => {
       } else {
         setDispatchResult({
           success: false,
-          message: data.error || 'Falha ao comunicar com a UTMify.'
+          message: data.utmify?.error || data.error || 'Falha ao comunicar com a UTMify.'
         });
       }
     } catch {
