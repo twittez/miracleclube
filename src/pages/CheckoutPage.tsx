@@ -1,11 +1,40 @@
 import React, { useState, useEffect } from "react";
-import { Lock, QrCode, CreditCard, ArrowRight, ArrowLeft, Loader2, Truck, AlertTriangle, Sparkles } from "lucide-react";
+import { Lock, QrCode, CreditCard, ArrowRight, ArrowLeft, Loader2, Truck, AlertTriangle, Sparkles, ShieldCheck, Check, ChevronDown, ChevronUp, ShoppingBag, RefreshCw, MessageCircle } from "lucide-react";
 import { useCart } from "../contexts/CartContext";
 import { fetchAddressByCep } from "../utils/viacep";
 import { formatCurrency, formatCPF, formatPhone, formatCEP, isValidCPF } from "../utils/formatters";
 import { captureUTMParams } from "../utils/utm";
 import { trackLiveEvent, associateCustomerWithSession } from "../services/liveTracker";
 import "../styles/checkout.css";
+
+const CHECKOUT_DRAFT_KEY = "miracle_checkout_draft";
+
+function loadCheckoutDraft(): Record<string, string> {
+  try {
+    const raw = sessionStorage.getItem(CHECKOUT_DRAFT_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function addBusinessDays(startDate: Date, businessDays: number): Date {
+  const result = new Date(startDate);
+  let added = 0;
+  while (added < businessDays) {
+    result.setDate(result.getDate() + 1);
+    const day = result.getDay();
+    if (day !== 0 && day !== 6) added++;
+  }
+  return result;
+}
+
+function getEstimatedDeliveryRange(minDays: number, maxDays: number): string {
+  const now = new Date();
+  const fmt = (d: Date) =>
+    `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
+  return `Chega entre ${fmt(addBusinessDays(now, minDays))} e ${fmt(addBusinessDays(now, maxDays))}`;
+}
 
 interface CheckoutPageProps {
   onNavigateToThankYou: (orderId: string) => void;
@@ -14,20 +43,26 @@ interface CheckoutPageProps {
 
 export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigateToThankYou, onNavigateBack }) => {
   const { cartItems } = useCart();
+  const initialDraft = loadCheckoutDraft();
   const [step, setStep] = useState<number>(1); // 1: Identificação, 2: Entrega, 3: Pagamento
   const [paymentMethod, setPaymentMethod] = useState<"pix" | "card">("pix");
+  const [summaryExpanded, setSummaryExpanded] = useState<boolean>(true);
 
   // Urgency Timer (10 minutes)
   const [timeLeft, setTimeLeft] = useState<number>(600);
 
+  // Dispara checkout_started apenas 1 vez ao abrir o checkout
   useEffect(() => {
     trackLiveEvent('checkout_started', { path: '/checkout' });
-    if (timeLeft <= 0) return;
+  }, []);
+
+  // Timer limpo (1 único interval sem recriar a cada segundo)
+  useEffect(() => {
     const interval = setInterval(() => {
-      setTimeLeft((prev) => prev - 1);
+      setTimeLeft((prev) => (prev > 0 ? prev - 1 : 0));
     }, 1000);
     return () => clearInterval(interval);
-  }, [timeLeft]);
+  }, []);
 
   const formatTime = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
@@ -35,21 +70,23 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigateToThankYou
     return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
   };
 
-  // Form Fields - Step 1
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
-  const [cpf, setCpf] = useState("");
+  // Form Fields - Step 1 (restaurados do rascunho da sessão se existir)
+  const [name, setName] = useState(initialDraft.name || "");
+  const [email, setEmail] = useState(initialDraft.email || "");
+  const [phone, setPhone] = useState(initialDraft.phone || "");
+  const [cpf, setCpf] = useState(initialDraft.cpf || "");
 
   // Form Fields - Step 2
-  const [cep, setCep] = useState("");
-  const [street, setStreet] = useState("");
-  const [number, setNumber] = useState("");
-  const [complement, setComplement] = useState("");
-  const [neighborhood, setNeighborhood] = useState("");
-  const [city, setCity] = useState("");
-  const [state, setState] = useState("");
-  const [shippingOption, setShippingOption] = useState<"free" | "express">("free");
+  const [cep, setCep] = useState(initialDraft.cep || "");
+  const [street, setStreet] = useState(initialDraft.street || "");
+  const [number, setNumber] = useState(initialDraft.number || "");
+  const [complement, setComplement] = useState(initialDraft.complement || "");
+  const [neighborhood, setNeighborhood] = useState(initialDraft.neighborhood || "");
+  const [city, setCity] = useState(initialDraft.city || "");
+  const [state, setState] = useState(initialDraft.state || "");
+  const [shippingOption, setShippingOption] = useState<"free" | "express">(
+    initialDraft.shippingOption === "express" ? "express" : "free"
+  );
 
   // Form Fields - Step 3 (Credit Card)
   const [cardNumber, setCardNumber] = useState("");
@@ -60,9 +97,19 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigateToThankYou
   const [cardDeclinedAlert, setCardDeclinedAlert] = useState(false);
 
   const [loadingCep, setLoadingCep] = useState(false);
-  const [cepLoaded, setCepLoaded] = useState(false);
+  const [cepLoaded, setCepLoaded] = useState(Boolean(initialDraft.street || (initialDraft.cep && initialDraft.cep.replace(/\D/g, "").length === 8)));
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+
+  // Salva rascunho no sessionStorage para evitar perda se o navegador recarregar
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(
+        CHECKOUT_DRAFT_KEY,
+        JSON.stringify({ name, email, phone, cpf, cep, street, number, complement, neighborhood, city, state, shippingOption })
+      );
+    } catch {}
+  }, [name, email, phone, cpf, cep, street, number, complement, neighborhood, city, state, shippingOption]);
 
   // Order Bumps State (Miracle2 Integration)
   const [selectedBumps, setSelectedBumps] = useState<Record<string, boolean>>({});
@@ -163,6 +210,8 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigateToThankYou
   useEffect(() => {
     captureUTMParams();
     window.scrollTo(0, 0);
+    // No Passo 1 deixa o resumo aberto para transparência imediata; nos passos 2 e 3 colapsa para focar no formulário
+    setSummaryExpanded(step === 1);
   }, [step]);
 
   // Credit Card formatting helpers
@@ -496,6 +545,10 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigateToThankYou
           )
         )}
         <img src="/images/checkout/logo.webp" alt="MIRACLE" className="checkout-header__logo" />
+        <span className="checkout-header__secure">
+          <Lock size={11} />
+          <span>100% Seguro</span>
+        </span>
       </header>
 
       {/* 10-Minute Urgency Timer Banner */}
@@ -520,15 +573,151 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigateToThankYou
 
       {/* Main Body */}
       <main className="checkout-body">
-        {/* Step Indicator Header */}
-        <div className="checkout-steps-bar">
-          <span className="checkout-steps-bar__title">
-            {step === 1 && "1. Dados Pessoais"}
-            {step === 2 && "2. Endereço de Entrega"}
-            {step === 3 && "3. Pagamento"}
-          </span>
-          <span className="checkout-steps-bar__counter">Passo {step} de 3</span>
+        {/* Top Collapsible Order Summary Accordion (Transparência desde o Passo 1) */}
+        <div className="checkout-summary-accordion">
+          <button
+            type="button"
+            className="checkout-summary-accordion__toggle"
+            onClick={() => setSummaryExpanded((prev) => !prev)}
+            aria-expanded={summaryExpanded}
+          >
+            <span className="checkout-summary-accordion__left">
+              <ShoppingBag size={16} color="#d8158a" />
+              <span>Resumo do pedido ({totalQty} {totalQty === 1 ? "item" : "itens"})</span>
+              {summaryExpanded ? <ChevronUp size={16} color="#6B7280" /> : <ChevronDown size={16} color="#6B7280" />}
+            </span>
+            <span className="checkout-summary-accordion__right">
+              <span className="checkout-summary-accordion__total">{formatCurrency(finalPrice)}</span>
+            </span>
+          </button>
+
+          {summaryExpanded && (
+            <div className="checkout-summary-accordion__body">
+              {cartItems.map((item, idx) => (
+                <div key={`top-${item.productId}-${item.size}-${item.color}-${idx}`} className="checkout-item-row">
+                  <img src={item.image} alt={item.name} className="checkout-item-img" />
+                  <div className="checkout-item-details">
+                    <span className="checkout-item-name">{item.name}</span>
+                    <span className="checkout-item-variant">Cor: {item.color} | Tam: {item.size}</span>
+                    <span className="checkout-item-price">
+                      {formatCurrency(item.price)} x {item.quantity} = {formatCurrency(item.price * item.quantity)}
+                    </span>
+                  </div>
+                </div>
+              ))}
+
+              {activeBumps.map((bump) => (
+                <div key={`top-bump-${bump.id}`} className="checkout-item-row">
+                  {bump.isShield ? (
+                    <div className="order-bump-shield-icon" style={{ width: 64, height: 64 }}>
+                      <img src={bump.image} alt={bump.name} style={{ width: 28, height: 28 }} />
+                    </div>
+                  ) : (
+                    <img src={bump.image} alt={bump.name} className="checkout-item-img" />
+                  )}
+                  <div className="checkout-item-details">
+                    <span className="checkout-item-name">{bump.name}</span>
+                    <span className="checkout-item-variant">
+                      {bump.hasVariants ? `Cor: ${bumpColors[bump.id] || (bump.id === "sutia-renda" || bump.id === "shorts" ? "Preto" : "Bege")} | Tam: ${bumpSizes[bump.id] || "M"}` : "Garantia Estendida"}
+                    </span>
+                    <span className="checkout-item-price">{formatCurrency(bump.price)}</span>
+                  </div>
+                </div>
+              ))}
+
+              <div className="checkout-totals" style={{ marginTop: "2px", paddingTop: "8px" }}>
+                <div className="checkout-totals-row">
+                  <span>Subtotal</span>
+                  <span>{formatCurrency(cartSubtotal)}</span>
+                </div>
+                {paymentMethod === "pix" && pixDiscount > 0 && (
+                  <div className="checkout-totals-row">
+                    <span>Desconto Pix (-{activePixPercent}%)</span>
+                    <span style={{ color: "#16A34A", fontWeight: 600 }}>- {formatCurrency(pixDiscount)}</span>
+                  </div>
+                )}
+                <div className="checkout-totals-row">
+                  <span>Frete</span>
+                  {shippingCost === 0 ? (
+                    <span className="free-shipping-tag">GRÁTIS</span>
+                  ) : (
+                    <span>{formatCurrency(shippingCost)}</span>
+                  )}
+                </div>
+                <div className="checkout-totals-row total">
+                  <span>Total</span>
+                  <span>{formatCurrency(finalPrice)}</span>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
+
+        {/* Visual 3-Step Progress Stepper */}
+        <div className="checkout-stepper" role="navigation" aria-label="Etapas do checkout">
+          {[
+            { num: 1, label: "Dados Pessoais" },
+            { num: 2, label: "Entrega" },
+            { num: 3, label: "Pagamento" },
+          ].map((item) => {
+            const isDone = step > item.num;
+            const isActive = step === item.num;
+            return (
+              <button
+                key={item.num}
+                type="button"
+                className={`checkout-stepper__item ${isActive ? "active" : ""} ${isDone ? "done clickable" : ""}`}
+                onClick={() => {
+                  if (isDone) setStep(item.num);
+                }}
+                disabled={!isDone}
+              >
+                <span className="checkout-stepper__circle">
+                  {isDone ? <Check size={13} strokeWidth={3} /> : item.num}
+                </span>
+                <span className="checkout-stepper__label">{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Editable Completed Steps Summary Chips */}
+        {step >= 2 && (
+          <div className="checkout-completed-chip">
+            <div className="checkout-completed-chip__info">
+              <Check size={15} color="#16A34A" style={{ marginTop: "2px", flexShrink: 0 }} />
+              <div>
+                <span className="checkout-completed-chip__title">1. Dados Pessoais</span>
+                <span className="checkout-completed-chip__text">
+                  {name} • {phone}
+                </span>
+              </div>
+            </div>
+            <button type="button" className="checkout-completed-chip__edit" onClick={() => setStep(1)}>
+              Editar
+            </button>
+          </div>
+        )}
+
+        {step >= 3 && (
+          <div className="checkout-completed-chip">
+            <div className="checkout-completed-chip__info">
+              <Check size={15} color="#16A34A" style={{ marginTop: "2px", flexShrink: 0 }} />
+              <div>
+                <span className="checkout-completed-chip__title">2. Entrega</span>
+                <span className="checkout-completed-chip__text">
+                  {street}, {number}{complement ? ` (${complement})` : ""} — {city}/{state} •{" "}
+                  <strong style={{ color: shippingOption === "free" ? "#16A34A" : "#111827" }}>
+                    {shippingOption === "free" ? "Frete Grátis" : "Expresso (R$ 16,89)"}
+                  </strong>
+                </span>
+              </div>
+            </div>
+            <button type="button" className="checkout-completed-chip__edit" onClick={() => setStep(2)}>
+              Editar
+            </button>
+          </div>
+        )}
 
         {errorMsg && (
           <div style={{
@@ -557,6 +746,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigateToThankYou
               <input
                 id="name"
                 type="text"
+                autoComplete="name"
                 className="form-input"
                 placeholder="Ex: Maria Silva Santos"
                 value={name}
@@ -570,6 +760,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigateToThankYou
               <input
                 id="email"
                 type="email"
+                autoComplete="email"
                 className="form-input"
                 placeholder="seu@email.com"
                 value={email}
@@ -583,7 +774,9 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigateToThankYou
                 <label htmlFor="phone">WhatsApp com DDD *</label>
                 <input
                   id="phone"
-                  type="text"
+                  type="tel"
+                  inputMode="numeric"
+                  autoComplete="tel"
                   className="form-input"
                   placeholder="(00) 00000-0000"
                   value={phone}
@@ -598,6 +791,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigateToThankYou
                 <input
                   id="cpf"
                   type="text"
+                  inputMode="numeric"
                   className="form-input"
                   placeholder="000.000.000-00"
                   value={cpf}
@@ -608,10 +802,30 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigateToThankYou
               </div>
             </div>
 
+            <span className="form-helper-note">
+              <ShieldCheck size={13} color="#16A34A" style={{ flexShrink: 0 }} />
+              <span>Seu CPF é usado apenas para emissão da Nota Fiscal e geração do PIX.</span>
+            </span>
+
             <button type="submit" className="checkout-submit-btn" style={{ marginTop: "8px" }}>
               <span>IR PARA A ENTREGA</span>
               <ArrowRight size={18} />
             </button>
+
+            <div className="checkout-trust-strip">
+              <div className="checkout-trust-item">
+                <RefreshCw size={15} color="#d8158a" />
+                <span>Troca grátis<br />em 30 dias</span>
+              </div>
+              <div className="checkout-trust-item">
+                <MessageCircle size={15} color="#16A34A" />
+                <span>Rastreio via<br />WhatsApp</span>
+              </div>
+              <div className="checkout-trust-item">
+                <ShieldCheck size={15} color="#111827" />
+                <span>Compra 100%<br />protegida</span>
+              </div>
+            </div>
           </form>
         )}
 
@@ -629,6 +843,8 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigateToThankYou
                 <input
                   id="cep"
                   type="text"
+                  inputMode="numeric"
+                  autoComplete="postal-code"
                   className="form-input"
                   placeholder="00000-000"
                   value={cep}
@@ -660,6 +876,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigateToThankYou
                     <input
                       id="street"
                       type="text"
+                      autoComplete="street-address"
                       className="form-input"
                       placeholder="Nome da rua"
                       value={street}
@@ -673,6 +890,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigateToThankYou
                     <input
                       id="number"
                       type="text"
+                      inputMode="numeric"
                       className="form-input"
                       placeholder="123"
                       value={number}
@@ -750,7 +968,10 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigateToThankYou
                       <Truck size={18} color="#d8158a" />
                       <div>
                         <strong style={{ fontSize: "0.85rem", color: "#111", display: "block" }}>Frete Grátis + Seguro Entrega</strong>
-                        <span style={{ fontSize: "0.75rem", color: "#666" }}>Prazo: 3 a 7 dias úteis</span>
+                        <span style={{ fontSize: "0.75rem", color: "#666", display: "block" }}>Prazo: 3 a 7 dias úteis</span>
+                        <span style={{ fontSize: "0.72rem", color: "#16A34A", fontWeight: 600 }}>
+                          {getEstimatedDeliveryRange(3, 7)}
+                        </span>
                       </div>
                     </div>
                     <strong style={{ fontSize: "0.85rem", color: "#16A34A" }}>GRÁTIS</strong>
@@ -764,7 +985,10 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigateToThankYou
                       <Truck size={18} color="#d8158a" />
                       <div>
                         <strong style={{ fontSize: "0.85rem", color: "#111", display: "block" }}>Frete Expresso Prioritário</strong>
-                        <span style={{ fontSize: "0.75rem", color: "#666" }}>Prazo: 1 a 2 dias úteis</span>
+                        <span style={{ fontSize: "0.75rem", color: "#666", display: "block" }}>Prazo: 1 a 2 dias úteis</span>
+                        <span style={{ fontSize: "0.72rem", color: "#d8158a", fontWeight: 600 }}>
+                          {getEstimatedDeliveryRange(1, 2)}
+                        </span>
                       </div>
                     </div>
                     <strong style={{ fontSize: "0.85rem", color: "#111" }}>R$ 16,89</strong>
@@ -1121,9 +1345,28 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigateToThankYou
             </div>
 
             <button type="submit" className="checkout-submit-btn" disabled={isSubmitting}>
-              <span>{paymentMethod === "pix" ? "FINALIZAR PEDIDO VIA PIX" : "FINALIZAR COMPRA NO CARTÃO"}</span>
+              <span>
+                {paymentMethod === "pix"
+                  ? `GERAR PIX DE ${formatCurrency(finalPrice)}`
+                  : "FINALIZAR COMPRA NO CARTÃO"}
+              </span>
               <ArrowRight size={18} />
             </button>
+
+            <div className="checkout-trust-strip">
+              <div className="checkout-trust-item">
+                <RefreshCw size={15} color="#d8158a" />
+                <span>Troca grátis<br />em 30 dias</span>
+              </div>
+              <div className="checkout-trust-item">
+                <MessageCircle size={15} color="#16A34A" />
+                <span>Rastreio via<br />WhatsApp/E-mail</span>
+              </div>
+              <div className="checkout-trust-item">
+                <ShieldCheck size={15} color="#111827" />
+                <span>CNPJ verificado<br />& SSL Seguro</span>
+              </div>
+            </div>
           </form>
         )}
       </main>

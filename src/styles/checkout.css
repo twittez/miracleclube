@@ -679,3 +679,229 @@
   font-weight: 700;
 }
 
+/* Header SSL Badge */
+.checkout-header__secure {
+  position: absolute;
+  right: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  color: #FFFFFF;
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+/* Collapsible Top Order Summary Accordion */
+.checkout-summary-accordion {
+  background-color: #FAFAFA;
+  border: 1px solid var(--checkout-border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.checkout-summary-accordion__toggle {
+  width: 100%;
+  background: #F9FAFB;
+  border: none;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  color: var(--checkout-text);
+  font-family: inherit;
+}
+
+.checkout-summary-accordion__left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #1F2937;
+}
+
+.checkout-summary-accordion__right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.checkout-summary-accordion__total {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #111827;
+}
+
+.checkout-summary-accordion__body {
+  padding: 12px 14px 14px;
+  border-top: 1px solid #E5E7EB;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: #FFFFFF;
+}
+
+/* Visual 3-Step Stepper */
+.checkout-stepper {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  background-color: #F9FAFB;
+  border: 1px solid var(--checkout-border);
+  border-radius: 8px;
+  padding: 10px 8px;
+}
+
+.checkout-stepper__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  background: none;
+  border: none;
+  padding: 2px 4px;
+  cursor: default;
+  font-family: inherit;
+  position: relative;
+}
+
+.checkout-stepper__item.clickable {
+  cursor: pointer;
+}
+
+.checkout-stepper__circle {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  font-weight: 800;
+  background: #E5E7EB;
+  color: #6B7280;
+  transition: all 0.15s ease;
+}
+
+.checkout-stepper__item.active .checkout-stepper__circle {
+  background: var(--checkout-primary);
+  color: #FFFFFF;
+  box-shadow: 0 0 0 3px rgba(216, 21, 138, 0.16);
+}
+
+.checkout-stepper__item.done .checkout-stepper__circle {
+  background: var(--checkout-success);
+  color: #FFFFFF;
+}
+
+.checkout-stepper__label {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #6B7280;
+  text-align: center;
+}
+
+.checkout-stepper__item.active .checkout-stepper__label {
+  color: var(--checkout-primary);
+  font-weight: 700;
+}
+
+.checkout-stepper__item.done .checkout-stepper__label {
+  color: #111827;
+}
+
+/* Completed Step Editable Summary Chip */
+.checkout-completed-chip {
+  background: #F9FAFB;
+  border: 1px solid #E5E7EB;
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.checkout-completed-chip__info {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.checkout-completed-chip__title {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #16A34A;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  display: block;
+}
+
+.checkout-completed-chip__text {
+  font-size: 0.78rem;
+  color: #374151;
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+.checkout-completed-chip__edit {
+  background: none;
+  border: 1px solid #D1D5DB;
+  border-radius: 5px;
+  padding: 4px 8px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #374151;
+  cursor: pointer;
+  flex-shrink: 0;
+  font-family: inherit;
+}
+
+.checkout-completed-chip__edit:hover {
+  border-color: var(--checkout-primary);
+  color: var(--checkout-primary);
+}
+
+/* Field helper microcopy */
+.form-helper-note {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.7rem;
+  color: #6B7280;
+  margin-top: 2px;
+  line-height: 1.3;
+}
+
+/* Trust Strip Below CTA */
+.checkout-trust-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid #F3F4F6;
+}
+
+.checkout-trust-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+  font-size: 0.66rem;
+  font-weight: 600;
+  color: #4B5563;
+  line-height: 1.25;
+}
+
+
