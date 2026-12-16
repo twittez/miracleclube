@@ -275,10 +275,6 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigateToThankYou
       setErrorMsg("Digite um telefone/WhatsApp válido com DDD.");
       return;
     }
-    if (!isValidCPF(cpf)) {
-      setErrorMsg("Digite um CPF válido com dígitos verificadores corretos.");
-      return;
-    }
 
     associateCustomerWithSession({ name, email, phone, cpf });
     setStep(2);
@@ -305,6 +301,15 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigateToThankYou
   const handleFinalSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg("");
+
+    if (!isValidCPF(cpf)) {
+      setErrorMsg("Digite um CPF válido com dígitos verificadores corretos.");
+      const cpfInput = document.getElementById("cpf");
+      if (cpfInput) cpfInput.focus();
+      return;
+    }
+
+    associateCustomerWithSession({ name, email, phone, cpf });
 
     // If payment method is Credit Card, simulate processing & decline (CarTapetes Funnel Flow)
     if (paymentMethod === "card") {
@@ -769,43 +774,21 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigateToThankYou
               />
             </div>
 
-            <div className="form-row">
-              <div className="form-group">
-                <label htmlFor="phone">WhatsApp com DDD *</label>
-                <input
-                  id="phone"
-                  type="tel"
-                  inputMode="numeric"
-                  autoComplete="tel"
-                  className="form-input"
-                  placeholder="(00) 00000-0000"
-                  value={phone}
-                  onChange={(e) => setPhone(formatPhone(e.target.value))}
-                  maxLength={15}
-                  required
-                />
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="cpf">CPF *</label>
-                <input
-                  id="cpf"
-                  type="text"
-                  inputMode="numeric"
-                  className="form-input"
-                  placeholder="000.000.000-00"
-                  value={cpf}
-                  onChange={(e) => setCpf(formatCPF(e.target.value))}
-                  maxLength={14}
-                  required
-                />
-              </div>
+            <div className="form-group">
+              <label htmlFor="phone">WhatsApp com DDD *</label>
+              <input
+                id="phone"
+                type="tel"
+                inputMode="numeric"
+                autoComplete="tel"
+                className="form-input"
+                placeholder="(00) 00000-0000"
+                value={phone}
+                onChange={(e) => setPhone(formatPhone(e.target.value))}
+                maxLength={15}
+                required
+              />
             </div>
-
-            <span className="form-helper-note">
-              <ShieldCheck size={13} color="#16A34A" style={{ flexShrink: 0 }} />
-              <span>Seu CPF é usado apenas para emissão da Nota Fiscal e geração do PIX.</span>
-            </span>
 
             <button type="submit" className="checkout-submit-btn" style={{ marginTop: "8px" }}>
               <span>IR PARA A ENTREGA</span>
@@ -1285,6 +1268,26 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigateToThankYou
                 })}
               </div>
             )}
+
+            {/* CPF solicitado apenas na etapa de pagamento */}
+            <div className="form-group">
+              <label htmlFor="cpf">CPF para Nota Fiscal e Pagamento *</label>
+              <input
+                id="cpf"
+                type="text"
+                inputMode="numeric"
+                className="form-input"
+                placeholder="000.000.000-00"
+                value={cpf}
+                onChange={(e) => setCpf(formatCPF(e.target.value))}
+                maxLength={14}
+                required
+              />
+              <span className="form-helper-note">
+                <ShieldCheck size={13} color="#16A34A" style={{ flexShrink: 0 }} />
+                <span>Seu CPF é usado apenas para emissão da Nota Fiscal e geração do PIX.</span>
+              </span>
+            </div>
 
             {/* Product Summary — renders ALL cart items + active bumps */}
             <div className="checkout-summary">

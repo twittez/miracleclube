@@ -16,7 +16,6 @@ import {
   RefreshCw
 } from "lucide-react";
 import { trackLiveEvent } from "../services/liveTracker";
-import { trackPurchase } from "../services/metaPixel";
 import { trackTikTokCompletePayment } from "../services/tiktokPixel";
 import "../styles/checkout.css";
 
@@ -185,7 +184,7 @@ export const ThankYouPage: React.FC<ThankYouPageProps> = ({
 
   const isPaid = order?.status === "paid" || order?.orderStatus === "paid";
 
-  // Dispara eventos de conversão (Meta Purchase e TikTok CompletePayment) APENAS SE ESTIVER PAGO
+  // Dispara conversão do TikTok APENAS SE ESTIVER PAGO (Meta Purchase é gerenciado exclusivamente via UTMify CAPI para evitar duplicidade)
   useEffect(() => {
     if (isPaid && order?.id && order.id !== "ORD-2026-DEMO") {
       const sessionKey = `purchase_tracked_${order.id}`;
@@ -194,13 +193,10 @@ export const ThankYouPage: React.FC<ThankYouPageProps> = ({
         const eventId = `purchase_${order.id}`;
         const total = Number(order.amount || 0);
 
-        // 1. Meta Pixel Standard Purchase Event (Browser)
-        trackPurchase({ id: order.id, total }, eventId);
-
-        // 2. TikTok Pixel Standard CompletePayment Event (Browser)
+        // TikTok Pixel Standard CompletePayment Event (Browser)
         trackTikTokCompletePayment({ id: order.id, total }, eventId);
 
-        console.log("[Conversion] Fired Purchase & CompletePayment because order is PAID:", order.id);
+        console.log("[Conversion] Fired TikTok CompletePayment because order is PAID (Meta Purchase via UTMify):", order.id);
       }
     }
   }, [isPaid, order?.id, order?.amount]);
