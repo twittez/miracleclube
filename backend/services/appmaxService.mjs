@@ -480,11 +480,14 @@ export function verifyWebhookSignature(rawBody, signatureHeader) {
   if (!cfg.webhookSecret) return true;
   if (!signatureHeader) return false;
   try {
+    const payload = Buffer.isBuffer(rawBody)
+      ? rawBody
+      : (typeof rawBody === 'string' ? rawBody : JSON.stringify(rawBody));
     const expected = crypto
       .createHmac('sha256', cfg.webhookSecret)
-      .update(typeof rawBody === 'string' ? rawBody : JSON.stringify(rawBody))
+      .update(payload)
       .digest('hex');
-    const provided = String(signatureHeader).replace(/^sha256=/i, '').trim();
+    const provided = String(signatureHeader).replace(/^sha256=/i, '').trim().toLowerCase();
     if (expected.length !== provided.length) return false;
     return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(provided));
   } catch {

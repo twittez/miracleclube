@@ -1505,7 +1505,7 @@ app.post(['/api/webhooks/appmax', '/api/webhook/appmax', '/webhook/appmax'], asy
   try {
     const body = req.body || {};
     const signatureHeader = String(req.headers['signature'] || req.headers['x-signature'] || '').trim();
-    if (!verifyAppmaxWebhookSignature(body, signatureHeader)) {
+    if (!verifyAppmaxWebhookSignature(req.rawBody || body, signatureHeader)) {
       console.warn('[Appmax Webhook] Assinatura inválida recebida.');
       return res.status(401).json({ error: 'Invalid signature' });
     }
