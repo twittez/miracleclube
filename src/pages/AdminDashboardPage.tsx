@@ -518,16 +518,20 @@ export const AdminDashboardPage: React.FC = () => {
     | 'taxes'
   >('dashboard');
 
-  // Gateway Settings State (VenoPay & AvenPay)
+  // Gateway Settings State (Appmax & AvenPay — Appmax credentials stay strictly in server .env)
   const [gatewaySettings, setGatewaySettings] = useState<{
-    activeGateway: 'venopay' | 'avenpay';
-    venopay: { apiKey: string; accountId: string };
+    activeGateway: 'appmax' | 'avenpay';
+    appmax: { configured: boolean; environment: string; apiUrl: string; authUrl: string; externalId: string; webhookUrl: string };
     avenpay: { apiKey: string; tokenizationKey: string; webhookSecret: string };
   }>({
-    activeGateway: 'venopay',
-    venopay: {
-      apiKey: 'veno_live_87f38b23b9b66f651e4b29b58f86e2a5845b486e685601c7',
-      accountId: '019fe90c-c9e7-7518-ae22-700751c0f7d1'
+    activeGateway: 'appmax',
+    appmax: {
+      configured: false,
+      environment: 'production',
+      apiUrl: 'https://api.appmax.com.br',
+      authUrl: 'https://auth.appmax.com.br',
+      externalId: '',
+      webhookUrl: 'https://miraclebrasil.com/api/webhooks/appmax'
     },
     avenpay: {
       apiKey: 'sk_b99c7b5b73eb50a59c67480e4c2f61a7ca0c93536bde262a',
@@ -1100,8 +1104,8 @@ export const AdminDashboardPage: React.FC = () => {
         const gData = await gatewayRes.value.json();
         setGatewaySettings((prev) => ({
           ...prev,
-          activeGateway: (['venopay', 'avenpay'].includes(gData.activeGateway) ? gData.activeGateway : 'venopay'),
-          venopay: { ...prev.venopay, ...(gData.venopay || {}) },
+          activeGateway: (['appmax', 'avenpay'].includes(gData.activeGateway) ? gData.activeGateway : 'appmax'),
+          appmax: { ...prev.appmax, ...(gData.appmax || {}) },
           avenpay: { ...prev.avenpay, ...(gData.avenpay || {}) }
         }));
       }
@@ -5880,7 +5884,7 @@ export const AdminDashboardPage: React.FC = () => {
                   <div style={{ fontSize: '10px', color: '#64748b', marginTop: '4px' }}>
                     {gatewaySettings.activeGateway === 'avenpay'
                       ? 'https://miraclebrasil.com/api/webhooks/avenpay'
-                      : 'https://miraclebrasil.com/api/webhooks/venopay'}
+                      : 'https://miraclebrasil.com/api/webhooks/appmax'}
                   </div>
                 </div>
               </div>
@@ -5941,19 +5945,19 @@ export const AdminDashboardPage: React.FC = () => {
 
                 <div style={{ padding: '24px' }}>
                   <p style={{ color: '#94a3b8', fontSize: '13px', margin: '0 0 24px 0', lineHeight: 1.5 }}>
-                    Configure os provedores de pagamento Pix do checkout da Miracle. A <strong style={{ color: '#f97316' }}>VenoPay</strong> está ativa como gateway <strong style={{ color: '#f97316' }}>principal</strong>, com <strong style={{ color: '#84cc16' }}>AvenPay</strong> disponível para alternância imediata e fallback automático. Clique no card desejado e salve.
+                    Configure os provedores de pagamento Pix do checkout da Miracle. A <strong style={{ color: '#a855f7' }}>Appmax</strong> está ativa como gateway <strong style={{ color: '#a855f7' }}>principal</strong> (via OAuth 2.0 com credenciais protegidas no servidor), com <strong style={{ color: '#84cc16' }}>AvenPay</strong> disponível para alternância imediata e fallback automático. Clique no card desejado e salve.
                   </p>
 
                   <form onSubmit={handleSaveGatewaySettings}>
                     {/* Gateway Selection Grid */}
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '20px', marginBottom: '24px' }}>
 
-                      {/* Card 1: VenoPay (Principal Ativo) */}
+                      {/* Card 1: Appmax (Principal Ativo) */}
                       <div
-                        onClick={() => setGatewaySettings(prev => ({ ...prev, activeGateway: 'venopay' }))}
+                        onClick={() => setGatewaySettings(prev => ({ ...prev, activeGateway: 'appmax' }))}
                         style={{
-                          border: `2px solid ${gatewaySettings.activeGateway === 'venopay' ? '#f97316' : 'rgba(255, 255, 255, 0.08)'}`,
-                          background: gatewaySettings.activeGateway === 'venopay' ? 'rgba(249, 115, 22, 0.05)' : 'rgba(15, 23, 42, 0.4)',
+                          border: `2px solid ${gatewaySettings.activeGateway === 'appmax' ? '#a855f7' : 'rgba(255, 255, 255, 0.08)'}`,
+                          background: gatewaySettings.activeGateway === 'appmax' ? 'rgba(168, 85, 247, 0.06)' : 'rgba(15, 23, 42, 0.4)',
                           borderRadius: '10px',
                           padding: '20px',
                           cursor: 'pointer',
@@ -5966,75 +5970,63 @@ export const AdminDashboardPage: React.FC = () => {
                             <input
                               type="radio"
                               name="activeGateway"
-                              checked={gatewaySettings.activeGateway === 'venopay'}
-                              onChange={() => setGatewaySettings(prev => ({ ...prev, activeGateway: 'venopay' }))}
-                              style={{ accentColor: '#f97316', cursor: 'pointer', width: '18px', height: '18px' }}
+                              checked={gatewaySettings.activeGateway === 'appmax'}
+                              onChange={() => setGatewaySettings(prev => ({ ...prev, activeGateway: 'appmax' }))}
+                              style={{ accentColor: '#a855f7', cursor: 'pointer', width: '18px', height: '18px' }}
                             />
-                            <span style={{ fontSize: '20px' }}>🔥</span>
-                            <span style={{ color: '#fff', fontWeight: 700, fontSize: '16px', letterSpacing: '-0.01em' }}>VenoPay</span>
+                            <span style={{ fontSize: '20px' }}>⚡</span>
+                            <span style={{ color: '#fff', fontWeight: 700, fontSize: '16px', letterSpacing: '-0.01em' }}>Appmax</span>
                           </div>
                           <span style={{
                             fontSize: '10px',
                             padding: '2px 8px',
                             borderRadius: '4px',
-                            background: gatewaySettings.activeGateway === 'venopay' ? 'rgba(249, 115, 22, 0.2)' : 'rgba(255, 255, 255, 0.08)',
-                            color: gatewaySettings.activeGateway === 'venopay' ? '#f97316' : '#94a3b8',
+                            background: gatewaySettings.activeGateway === 'appmax' ? 'rgba(168, 85, 247, 0.2)' : 'rgba(255, 255, 255, 0.08)',
+                            color: gatewaySettings.activeGateway === 'appmax' ? '#c084fc' : '#94a3b8',
                             fontWeight: 700
                           }}>
-                            {gatewaySettings.activeGateway === 'venopay' ? 'ATIVO (PRINCIPAL)' : 'CLIQUE P/ ATIVAR'}
+                            {gatewaySettings.activeGateway === 'appmax' ? 'ATIVO (PRINCIPAL)' : 'CLIQUE P/ ATIVAR'}
                           </span>
                         </div>
 
                         <p style={{ fontSize: '12px', color: '#94a3b8', margin: '0 0 16px 0', lineHeight: 1.4 }}>
-                          Gateway principal VenoPay com geração instantânea de QR Code Pix, alta taxa de aprovação e conciliação em tempo real via webhook.
+                          Gateway principal Appmax via OAuth 2.0 (Client Credentials), geração instantânea de QR Code Pix, renovação automática de token e conciliação via webhook.
                         </p>
 
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }} onClick={e => e.stopPropagation()}>
-                          <div className="cc-input-group">
-                            <label className="cc-input-label">API KEY (VENOPAY)</label>
-                            <input
-                              type="text"
-                              className="cc-input-field"
-                              value={gatewaySettings.venopay?.apiKey || ''}
-                              onChange={(e) => setGatewaySettings(prev => ({
-                                ...prev,
-                                venopay: { ...prev.venopay, apiKey: e.target.value }
-                              }))}
-                              placeholder="veno_live_..."
-                              style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '11px' }}
-                            />
+                          <div style={{ background: 'rgba(0, 0, 0, 0.25)', padding: '10px 12px', borderRadius: '6px', border: '1px solid rgba(255, 255, 255, 0.06)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <span style={{ fontSize: '11px', color: '#94a3b8' }}>Credenciais OAuth2 (.env servidor)</span>
+                            <span style={{
+                              fontSize: '11px',
+                              fontWeight: 700,
+                              color: gatewaySettings.appmax?.configured ? '#10b981' : '#f59e0b'
+                            }}>
+                              {gatewaySettings.appmax?.configured ? '✓ CONFIGURADO' : '⚠ PENDENTE NO .ENV'}
+                            </span>
                           </div>
 
-                          <div className="cc-input-group">
-                            <label className="cc-input-label">ACCOUNT ID</label>
-                            <input
-                              type="text"
-                              className="cc-input-field"
-                              value={gatewaySettings.venopay?.accountId || ''}
-                              onChange={(e) => setGatewaySettings(prev => ({
-                                ...prev,
-                                venopay: { ...prev.venopay, accountId: e.target.value }
-                              }))}
-                              placeholder="019fe90c-..."
-                              style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '11px' }}
-                            />
+                          <div style={{ background: 'rgba(0, 0, 0, 0.25)', padding: '10px 12px', borderRadius: '6px', border: '1px solid rgba(255, 255, 255, 0.06)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <span style={{ fontSize: '11px', color: '#94a3b8' }}>Ambiente API</span>
+                            <code style={{ fontSize: '11px', color: '#c084fc', fontFamily: 'JetBrains Mono, monospace' }}>
+                              {(gatewaySettings.appmax?.environment || 'production').toUpperCase()} · {gatewaySettings.appmax?.apiUrl || 'https://api.appmax.com.br'}
+                            </code>
                           </div>
 
                           {/* Webhook Box */}
                           <div style={{ background: 'rgba(0, 0, 0, 0.3)', padding: '10px 12px', borderRadius: '6px', border: '1px solid rgba(255, 255, 255, 0.06)' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                              <span style={{ fontSize: '10px', color: '#64748b', fontWeight: 700 }}>URL DO WEBHOOK VENOPAY:</span>
+                              <span style={{ fontSize: '10px', color: '#64748b', fontWeight: 700 }}>URL DO WEBHOOK APPMAX:</span>
                               <button
                                 type="button"
                                 onClick={() => {
-                                  navigator.clipboard.writeText('https://miraclebrasil.com/api/webhooks/venopay');
-                                  setCopiedGatewayWebhook('venopay');
+                                  navigator.clipboard.writeText('https://miraclebrasil.com/api/webhooks/appmax');
+                                  setCopiedGatewayWebhook('appmax');
                                   setTimeout(() => setCopiedGatewayWebhook(null), 2500);
                                 }}
                                 style={{
                                   background: 'none',
                                   border: 'none',
-                                  color: copiedGatewayWebhook === 'venopay' ? '#10b981' : '#f97316',
+                                  color: copiedGatewayWebhook === 'appmax' ? '#10b981' : '#c084fc',
                                   cursor: 'pointer',
                                   fontSize: '11px',
                                   display: 'flex',
@@ -6043,12 +6035,12 @@ export const AdminDashboardPage: React.FC = () => {
                                   padding: 0
                                 }}
                               >
-                                {copiedGatewayWebhook === 'venopay' ? <CheckCheck size={13} /> : <Copy size={13} />}
-                                {copiedGatewayWebhook === 'venopay' ? 'Copiado!' : 'Copiar'}
+                                {copiedGatewayWebhook === 'appmax' ? <CheckCheck size={13} /> : <Copy size={13} />}
+                                {copiedGatewayWebhook === 'appmax' ? 'Copiado!' : 'Copiar'}
                               </button>
                             </div>
                             <code style={{ fontSize: '11px', color: '#cbd5e1', wordBreak: 'break-all', fontFamily: 'JetBrains Mono, monospace' }}>
-                              https://miraclebrasil.com/api/webhooks/venopay
+                              https://miraclebrasil.com/api/webhooks/appmax
                             </code>
                           </div>
                         </div>
@@ -6092,7 +6084,7 @@ export const AdminDashboardPage: React.FC = () => {
                         </div>
 
                         <p style={{ fontSize: '12px', color: '#94a3b8', margin: '0 0 16px 0', lineHeight: 1.4 }}>
-                          Gateway secundário via API v1 AvenPayments com geração instantânea de PIX, contingência automática caso a VenoPay falhe e confirmação via webhook.
+                          Gateway secundário via API v1 AvenPayments com geração instantânea de PIX, contingência automática caso a Appmax falhe e confirmação via webhook.
                         </p>
 
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }} onClick={e => e.stopPropagation()}>

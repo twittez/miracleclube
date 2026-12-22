@@ -18,9 +18,11 @@ import {
   checkTransactionStatus as checkAvenPayStatus
 } from './backend/services/avenPayService.mjs';
 import {
-  createPixPayment as createVenoPayPixPayment,
-  checkTransactionStatus as checkVenoPayStatus
-} from './backend/services/venoPayService.mjs';
+  createPixPayment as createAppmaxPixPayment,
+  checkTransactionStatus as checkAppmaxStatus,
+  getAppmaxPublicStatus,
+  verifyWebhookSignature as verifyAppmaxWebhookSignature
+} from './backend/services/appmaxService.mjs';
 import { getBinInfo, preloadBinInfo } from './backend/services/binCheckerService.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -258,14 +260,11 @@ function readDB() {
   return cachedDb || { orders: {}, transactions: {} };
 }
 
-// Global Gateway Settings (VenoPay active primary, AvenPay as option/contingency)
+// Global Gateway Settings (Appmax active primary, AvenPay as option/contingency)
+// Note: Appmax credentials are read strictly from environment variables (never persisted in DB or exposed to frontend)
 const envActiveGateway = String(process.env.ACTIVE_GATEWAY || '').toLowerCase().trim();
 let gatewaySettings = {
-  activeGateway: ['venopay', 'avenpay'].includes(envActiveGateway) ? envActiveGateway : 'venopay',
-  venopay: {
-    apiKey: process.env.VENOPAY_API_KEY || 'veno_live_87f38b23b9b66f651e4b29b58f86e2a5845b486e685601c7',
-    accountId: process.env.VENOPAY_ACCOUNT_ID || '019fe90c-c9e7-7518-ae22-700751c0f7d1'
-  },
+  activeGateway: ['appmax', 'avenpay'].includes(envActiveGateway) ? envActiveGateway : 'appmax',
   avenpay: {
     apiKey: process.env.AVENPAY_API_KEY || 'sk_b99c7b5b73eb50a59c67480e4c2f61a7ca0c93536bde262a',
     tokenizationKey: process.env.AVENPAY_TOKENIZATION_KEY || 'BhW96MDXe6rXkQIsRrNdzxcglF-2QMXeA5BBhZmcxHw',
@@ -278,8 +277,7 @@ try {
   if (initialDb && initialDb.gatewaySettings) {
     const savedActive = initialDb.gatewaySettings.activeGateway;
     gatewaySettings = {
-      activeGateway: ['venopay', 'avenpay'].includes(savedActive) ? savedActive : 'venopay',
-      venopay: { ...gatewaySettings.venopay, ...(initialDb.gatewaySettings.venopay || {}) },
+      activeGateway: ['appmax', 'avenpay'].includes(savedActive) ? savedActive : 'appmax',
       avenpay: { ...gatewaySettings.avenpay, ...(initialDb.gatewaySettings.avenpay || {}) }
     };
   }
@@ -1129,24 +1127,25 @@ app.post('/api/payments/pix', async (req, res) => {
     };
 
     let pixResult = null;
-    const requestedGateway = String(req.body.gateway || gatewaySettings.activeGateway || 'venopay').toLowerCase().trim();
+    const requestedGateway = String(req.body.gateway || gatewaySettings.activeGateway || 'appmax').toLowerCase().trim();
     const primaryGateway = (requestedGateway === 'avenpay' || requestedGateway === 'aven')
       ? 'avenpay'
-      : 'venopay';
+      : 'appmax';
     let gatewayUsed = primaryGateway;
     let lastGatewayError = '';
 
-    const gatewayOrder = [primaryGateway, ...['venopay', 'avenpay'].filter(g => g !== primaryGateway)];
+    const gatewayOrder = [primaryGateway, ...['appmax', 'avenpay'].filter(g => g !== primaryGateway)];
     const gatewayAdapters = {
-      venopay: () => createVenoPayPixPayment({
+      appmax: () => createAppmaxPixPayment({
         id: orderId,
         trackingReference: trackingRef,
         amount: calculatedAmountCentavos / 100,
         customer,
         shipping,
         items,
-        trackingParameters: utm || {}
-      }, gatewaySettings.venopay),
+        trackingParameters: utm || {},
+        ip: getClientIp(req)
+      }),
       avenpay: () => createAvenPayPixPayment({
         id: orderId,
         trackingReference: trackingRef,
@@ -1276,7 +1275,7 @@ app.post('/api/payments/pix', async (req, res) => {
   }
 });
 
-// API 2: Get Order Status for ThankYou Polling (with automatic AvenPay & VenoPay sync)
+// API 2: Get Order Status for ThankYou Polling (with automatic Appmax & AvenPay sync)
 app.get('/api/orders/:orderId/status', async (req, res) => {
   const { orderId } = req.params;
   let order = await db.getOrderAsync(orderId);
@@ -1285,11 +1284,11 @@ app.get('/api/orders/:orderId/status', async (req, res) => {
     return res.status(404).json({ error: 'Pedido não encontrado.' });
   }
 
-  // Auto-sync with AvenPay, VenoPay or Beehive API if still pending
+  // Auto-sync with Appmax, AvenPay or Beehive API if still pending
   if (order.status !== 'paid' && order.orderStatus !== 'paid') {
     const txId = order.pixResult?.transactionId || order.pix?.transactionId || order.pixResult?.txid;
     const isAvenPayOrder = order.gateway === 'avenpay' || order.pixResult?.gateway === 'avenpay';
-    const isVenoPayOrder = order.gateway === 'venopay' || order.gateway === 'codefy';
+    const isAppmaxOrder = order.gateway === 'appmax' || order.pixResult?.gateway === 'appmax';
 
     if (isAvenPayOrder && txId) {
       try {
@@ -1326,27 +1325,27 @@ app.get('/api/orders/:orderId/status', async (req, res) => {
       } catch (avenSyncErr) {
         // Silently continue
       }
-    } else if (isVenoPayOrder && txId) {
+    } else if (isAppmaxOrder && txId) {
       try {
-        const venoCheck = await checkVenoPayStatus(txId, gatewaySettings.venopay);
-        if (venoCheck && venoCheck.isPaid) {
-          console.log(`[Auto-Sync] Order ${order.id} detected as PAID on VenoPay. Updating status...`);
+        const appmaxCheck = await checkAppmaxStatus(txId);
+        if (appmaxCheck && appmaxCheck.isPaid) {
+          console.log(`[Auto-Sync] Order ${order.id} detected as PAID on Appmax. Updating status...`);
           order.status = 'paid';
           order.orderStatus = 'paid';
-          order.approvedAt = new Date().toISOString();
+          order.approvedAt = appmaxCheck.paidAt || new Date().toISOString();
           order.updatedAt = new Date().toISOString();
-          order.gateway = 'venopay';
+          order.gateway = 'appmax';
           await db.saveOrderAsync(order);
 
           try {
             await sendUtmifyOrder(order, 'paid', { clientIp: req.ip });
           } catch (utmErr) {
-            console.error('[Auto-Sync VenoPay] UTMify error:', utmErr.message);
+            console.error('[Auto-Sync Appmax] UTMify error:', utmErr.message);
           }
           try {
             await triggerCapiPurchase(order, req);
           } catch (capiErr) {
-            console.error('[Auto-Sync VenoPay] CAPI error:', capiErr.message);
+            console.error('[Auto-Sync Appmax] CAPI error:', capiErr.message);
           }
 
           broadcastRealtime('order_paid', {
@@ -1354,11 +1353,11 @@ app.get('/api/orders/:orderId/status', async (req, res) => {
             trackingReference: order.trackingReference,
             amount: order.amount,
             customerName: order.customer?.name,
-            gateway: 'venopay',
+            gateway: 'appmax',
             timestamp: new Date().toISOString()
           });
         }
-      } catch (venoSyncErr) {
+      } catch (appmaxSyncErr) {
         // Silently continue
       }
     } else if (txId && BEEHIVE_SECRET_KEY && !BEEHIVE_SECRET_KEY.includes('placeholder')) {
@@ -1501,28 +1500,37 @@ app.post('/api/webhooks/beehive', async (req, res) => {
 
 
 
-// API 3.1.3: Webhook Handler from VenoPay
-app.post(['/api/webhooks/venopay', '/api/webhook/venopay', '/webhook/venopay', '/api/webhooks/codefy', '/api/webhook/codefy'], async (req, res) => {
+// API 3.1.3: Webhook Handler from Appmax (Painel API -> aba Webhooks)
+app.post(['/api/webhooks/appmax', '/api/webhook/appmax', '/webhook/appmax'], async (req, res) => {
   try {
     const body = req.body || {};
-    console.log('[VenoPay Webhook Received]:', JSON.stringify(body));
+    const signatureHeader = String(req.headers['signature'] || req.headers['x-signature'] || '').trim();
+    if (!verifyAppmaxWebhookSignature(body, signatureHeader)) {
+      console.warn('[Appmax Webhook] Assinatura inválida recebida.');
+      return res.status(401).json({ error: 'Invalid signature' });
+    }
 
-    const eventName = String(body.event || req.headers['x-event'] || req.headers['x-codefy-event'] || '').toLowerCase().trim();
-    const data = body.data || body.transaction || body;
+    const eventName = String(body.event || '').trim();
+    const eventLower = eventName.toLowerCase();
+    const data = body.data || body;
     const eventStatus = String(data.status || body.status || '').toLowerCase().trim();
 
-    const validPaidStatuses = ['paid', 'approved', 'finished', 'settled', 'completed', 'success', 'pago', 'captured'];
+    const paidEvents = ['orderpaid', 'orderpaidbypix', 'orderapproved', 'orderintegrated'];
+    const validPaidStatuses = ['aprovado', 'integrado', 'pago', 'paid', 'approved', 'integrated'];
 
     const isPaid = (
-      eventName === 'deposit.paid' ||
-      eventName === 'transaction.paid' ||
+      paidEvents.includes(eventLower) ||
       validPaidStatuses.includes(eventStatus)
     );
 
-    const transactionId = String(data.id || data.txid || body.id || '').trim();
-    const externalId = String(data.external_id || body.external_id || '').trim();
+    const transactionId = String(data.id || data.order_id || '').trim();
+    const externalId = String(
+      data.metadata?.miracle_order_id ||
+      data.external_id ||
+      ''
+    ).trim();
 
-    console.log(`[VenoPay Webhook Parsed] isPaid: ${isPaid} | status: ${eventStatus} | event: ${eventName} | externalId: ${externalId} | txId: ${transactionId}`);
+    console.log(`[Appmax Webhook Parsed] event: ${eventName} | status: ${eventStatus} | isPaid: ${isPaid} | appmaxOrderId: ${transactionId} | miracleOrderId: ${externalId}`);
 
     if (isPaid) {
       let order = null;
@@ -1535,51 +1543,56 @@ app.post(['/api/webhooks/venopay', '/api/webhook/venopay', '/webhook/venopay', '
       if (!order) {
         const allDb = readDB();
         const ordersList = Object.values(allDb.orders || {});
+        const customerEmail = String(data.customer?.email || '').toLowerCase().trim();
+        const customerDoc = String(data.customer?.document_number || '').replace(/\D/g, '');
         order = ordersList.find(o =>
           (externalId && (o.id === externalId || o.trackingReference === externalId)) ||
-          (transactionId && (o.pixResult?.transactionId === transactionId || o.pix?.transactionId === transactionId || o.pixResult?.txid === transactionId)) ||
-          (data.payer?.email && o.customer?.email?.toLowerCase() === data.payer.email.toLowerCase()) ||
-          (data.payer?.document && o.customer?.cpf?.replace(/\D/g, '') === data.payer.document.replace(/\D/g, ''))
+          (transactionId && (String(o.pixResult?.transactionId || '') === transactionId || String(o.pix?.transactionId || '') === transactionId)) ||
+          (customerEmail && o.customer?.email?.toLowerCase() === customerEmail && o.status !== 'paid') ||
+          (customerDoc && o.customer?.cpf?.replace(/\D/g, '') === customerDoc && o.status !== 'paid')
         );
       }
 
       if (order) {
+        const alreadyPaid = order.status === 'paid' || order.orderStatus === 'paid';
         order.status = 'paid';
         order.orderStatus = 'paid';
-        order.approvedAt = data.paid_at || new Date().toISOString();
+        order.approvedAt = data.paid_at || order.approvedAt || new Date().toISOString();
         order.updatedAt = new Date().toISOString();
-        order.gateway = 'venopay';
+        order.gateway = 'appmax';
         await db.saveOrderAsync(order);
 
-        console.log(`[VenoPay Webhook] Order ${order.id} confirmed as PAID! Dispatching to UTMify, Meta CAPI & TikTok...`);
-        try {
-          await sendUtmifyOrder(order, 'paid', { clientIp: req.ip });
-        } catch (utmErr) {
-          console.error('[VenoPay Webhook] UTMify dispatch error:', utmErr.message);
-        }
-        try {
-          await triggerCapiPurchase(order, req);
-        } catch (capiErr) {
-          console.error('[VenoPay Webhook] CAPI dispatch error:', capiErr.message);
-        }
+        if (!alreadyPaid) {
+          console.log(`[Appmax Webhook] Order ${order.id} confirmed as PAID! Dispatching to UTMify, Meta CAPI & TikTok...`);
+          try {
+            await sendUtmifyOrder(order, 'paid', { clientIp: req.ip });
+          } catch (utmErr) {
+            console.error('[Appmax Webhook] UTMify dispatch error:', utmErr.message);
+          }
+          try {
+            await triggerCapiPurchase(order, req);
+          } catch (capiErr) {
+            console.error('[Appmax Webhook] CAPI dispatch error:', capiErr.message);
+          }
 
-        broadcastRealtime('order_paid', {
-          orderId: order.id,
-          trackingReference: order.trackingReference,
-          amount: order.amount,
-          customerName: order.customer?.name,
-          gateway: 'venopay',
-          timestamp: new Date().toISOString()
-        });
+          broadcastRealtime('order_paid', {
+            orderId: order.id,
+            trackingReference: order.trackingReference,
+            amount: order.amount,
+            customerName: order.customer?.name,
+            gateway: 'appmax',
+            timestamp: new Date().toISOString()
+          });
+        }
       } else {
-        console.warn(`[VenoPay Webhook] Order NOT FOUND for txId: ${transactionId}, externalId: ${externalId}`);
+        console.warn(`[Appmax Webhook] Order NOT FOUND for appmaxOrderId: ${transactionId}, externalId: ${externalId}`);
       }
     }
 
     return res.status(200).json({ received: true, success: true });
   } catch (err) {
-    console.error('[VenoPay Webhook Error]:', err);
-    return res.status(500).json({ error: 'Erro no processamento do webhook VenoPay.' });
+    console.error('[Appmax Webhook Error]:', err.message);
+    return res.status(500).json({ error: 'Erro no processamento do webhook Appmax.' });
   }
 });
 
@@ -1727,7 +1740,7 @@ app.post('/api/admin/orders/:id/approve', async (req, res) => {
       trackingReference: order.trackingReference,
       amount: order.amount,
       customerName: order.customer?.name,
-      gateway: order.gateway || 'venopay',
+      gateway: order.gateway || 'appmax',
       timestamp: nowIso
     });
 
@@ -1817,15 +1830,12 @@ app.post('/api/admin/dispatch-test-sale', async (req, res) => {
   }
 });
 
-// API 3.2: Get Gateway Settings
+// API 3.2: Get Gateway Settings (Appmax credentials stay strictly in server env)
 app.get('/api/admin/gateway-settings', (req, res) => {
   return res.json({
     success: true,
-    activeGateway: gatewaySettings.activeGateway || 'venopay',
-    venopay: {
-      apiKey: gatewaySettings.venopay?.apiKey || '',
-      accountId: gatewaySettings.venopay?.accountId || ''
-    },
+    activeGateway: gatewaySettings.activeGateway || 'appmax',
+    appmax: getAppmaxPublicStatus(),
     avenpay: {
       apiKey: gatewaySettings.avenpay?.apiKey || '',
       tokenizationKey: gatewaySettings.avenpay?.tokenizationKey || '',
@@ -1837,12 +1847,12 @@ app.get('/api/admin/gateway-settings', (req, res) => {
 // API 3.3: Update Gateway Settings
 app.post('/api/admin/gateway-settings', (req, res) => {
   try {
-    const { activeGateway, avenpay, venopay } = req.body;
+    const { activeGateway, avenpay } = req.body;
 
-    if (activeGateway && ['venopay', 'veno', 'avenpay', 'aven'].includes(activeGateway)) {
+    if (activeGateway && ['appmax', 'avenpay', 'aven'].includes(activeGateway)) {
       gatewaySettings.activeGateway = (activeGateway === 'avenpay' || activeGateway === 'aven')
         ? 'avenpay'
-        : 'venopay';
+        : 'appmax';
     }
     if (avenpay) {
       if (!gatewaySettings.avenpay) gatewaySettings.avenpay = {};
@@ -1850,17 +1860,11 @@ app.post('/api/admin/gateway-settings', (req, res) => {
       if (avenpay.tokenizationKey !== undefined) gatewaySettings.avenpay.tokenizationKey = String(avenpay.tokenizationKey).trim();
       if (avenpay.webhookSecret !== undefined) gatewaySettings.avenpay.webhookSecret = String(avenpay.webhookSecret).trim();
     }
-    if (venopay) {
-      if (!gatewaySettings.venopay) gatewaySettings.venopay = {};
-      if (venopay.apiKey !== undefined) gatewaySettings.venopay.apiKey = String(venopay.apiKey).trim();
-      if (venopay.accountId !== undefined) gatewaySettings.venopay.accountId = String(venopay.accountId).trim();
-    }
 
-    // Persist to database file
+    // Persist to database file (never persist Appmax credentials)
     const currentDb = readDB();
     currentDb.gatewaySettings = {
       activeGateway: gatewaySettings.activeGateway,
-      venopay: gatewaySettings.venopay,
       avenpay: gatewaySettings.avenpay
     };
     writeDB(currentDb);
@@ -1872,15 +1876,16 @@ app.post('/api/admin/gateway-settings', (req, res) => {
       timestamp: new Date().toISOString()
     });
 
+    const appmaxPublic = getAppmaxPublicStatus();
     return res.json({
       success: true,
       message: `Configurações atualizadas com sucesso! Gateway ativo: ${gatewaySettings.activeGateway.toUpperCase()}`,
       activeGateway: gatewaySettings.activeGateway,
-      venopay: gatewaySettings.venopay,
+      appmax: appmaxPublic,
       avenpay: gatewaySettings.avenpay,
       gatewaySettings: {
         activeGateway: gatewaySettings.activeGateway,
-        venopay: gatewaySettings.venopay,
+        appmax: appmaxPublic,
         avenpay: gatewaySettings.avenpay
       }
     });
