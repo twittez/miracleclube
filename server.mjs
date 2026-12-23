@@ -14,6 +14,10 @@ import { fileURLToPath } from 'url';
 import { sendMetaCapiEvent } from './backend/services/metaConversionsApi.mjs';
 import { sendTikTokEvent } from './backend/services/tiktokEventsApi.mjs';
 import {
+  createPixPayment as createPixNervaPixPayment,
+  checkTransactionStatus as checkPixNervaStatus
+} from './backend/services/pixNervaService.mjs';
+import {
   createPixPayment as createAvenPayPixPayment,
   checkTransactionStatus as checkAvenPayStatus
 } from './backend/services/avenPayService.mjs';
@@ -260,11 +264,14 @@ function readDB() {
   return cachedDb || { orders: {}, transactions: {} };
 }
 
-// Global Gateway Settings (Appmax active primary, AvenPay as option/contingency)
+// Global Gateway Settings (PixNerva active primary, AvenPay & Appmax as options/contingency)
 // Note: Appmax credentials are read strictly from environment variables (never persisted in DB or exposed to frontend)
 const envActiveGateway = String(process.env.ACTIVE_GATEWAY || '').toLowerCase().trim();
 let gatewaySettings = {
-  activeGateway: ['appmax', 'avenpay'].includes(envActiveGateway) ? envActiveGateway : 'appmax',
+  activeGateway: ['pixnerva', 'appmax', 'avenpay'].includes(envActiveGateway) ? envActiveGateway : 'pixnerva',
+  pixnerva: {
+    apiKey: process.env.PIXNERVA_API_KEY || ''
+  },
   avenpay: {
     apiKey: process.env.AVENPAY_API_KEY || 'sk_b99c7b5b73eb50a59c67480e4c2f61a7ca0c93536bde262a',
     tokenizationKey: process.env.AVENPAY_TOKENIZATION_KEY || 'BhW96MDXe6rXkQIsRrNdzxcglF-2QMXeA5BBhZmcxHw',
@@ -277,7 +284,8 @@ try {
   if (initialDb && initialDb.gatewaySettings) {
     const savedActive = initialDb.gatewaySettings.activeGateway;
     gatewaySettings = {
-      activeGateway: ['appmax', 'avenpay'].includes(savedActive) ? savedActive : 'appmax',
+      activeGateway: ['pixnerva', 'appmax', 'avenpay'].includes(savedActive) ? savedActive : 'pixnerva',
+      pixnerva: { ...gatewaySettings.pixnerva, ...(initialDb.gatewaySettings.pixnerva || {}) },
       avenpay: { ...gatewaySettings.avenpay, ...(initialDb.gatewaySettings.avenpay || {}) }
     };
   }
@@ -1127,15 +1135,27 @@ app.post('/api/payments/pix', async (req, res) => {
     };
 
     let pixResult = null;
-    const requestedGateway = String(req.body.gateway || gatewaySettings.activeGateway || 'appmax').toLowerCase().trim();
+    const requestedGateway = String(req.body.gateway || gatewaySettings.activeGateway || 'pixnerva').toLowerCase().trim();
     const primaryGateway = (requestedGateway === 'avenpay' || requestedGateway === 'aven')
       ? 'avenpay'
-      : 'appmax';
+      : (requestedGateway === 'appmax')
+        ? 'appmax'
+        : 'pixnerva';
     let gatewayUsed = primaryGateway;
     let lastGatewayError = '';
 
-    const gatewayOrder = [primaryGateway, ...['appmax', 'avenpay'].filter(g => g !== primaryGateway)];
+    const gatewayOrder = [primaryGateway, ...['pixnerva', 'avenpay', 'appmax'].filter(g => g !== primaryGateway)];
     const gatewayAdapters = {
+      pixnerva: () => createPixNervaPixPayment({
+        id: orderId,
+        trackingReference: trackingRef,
+        amount: calculatedAmountCentavos / 100,
+        customer,
+        shipping,
+        items,
+        trackingParameters: utm || {},
+        ip: getClientIp(req)
+      }, gatewaySettings.pixnerva),
       appmax: () => createAppmaxPixPayment({
         id: orderId,
         trackingReference: trackingRef,
@@ -1287,10 +1307,46 @@ app.get('/api/orders/:orderId/status', async (req, res) => {
   // Auto-sync with Appmax, AvenPay or Beehive API if still pending
   if (order.status !== 'paid' && order.orderStatus !== 'paid') {
     const txId = order.pixResult?.transactionId || order.pix?.transactionId || order.pixResult?.txid;
+    const isPixNervaOrder = order.gateway === 'pixnerva' || order.pixResult?.gateway === 'pixnerva';
     const isAvenPayOrder = order.gateway === 'avenpay' || order.pixResult?.gateway === 'avenpay';
     const isAppmaxOrder = order.gateway === 'appmax' || order.pixResult?.gateway === 'appmax';
 
-    if (isAvenPayOrder && txId) {
+    if (isPixNervaOrder && txId) {
+      try {
+        const nervaCheck = await checkPixNervaStatus(txId, gatewaySettings.pixnerva);
+        if (nervaCheck && nervaCheck.paid) {
+          console.log(`[Auto-Sync] Order ${order.id} detected as PAID on PixNerva. Updating status...`);
+          order.status = 'paid';
+          order.orderStatus = 'paid';
+          order.approvedAt = nervaCheck.raw?.paidAt || nervaCheck.raw?.updatedAt || new Date().toISOString();
+          order.updatedAt = new Date().toISOString();
+          order.gateway = 'pixnerva';
+          await db.saveOrderAsync(order);
+
+          try {
+            await sendUtmifyOrder(order, 'paid', { clientIp: req.ip });
+          } catch (utmErr) {
+            console.error('[Auto-Sync PixNerva] UTMify error:', utmErr.message);
+          }
+          try {
+            await triggerCapiPurchase(order, req);
+          } catch (capiErr) {
+            console.error('[Auto-Sync PixNerva] CAPI error:', capiErr.message);
+          }
+
+          broadcastRealtime('order_paid', {
+            orderId: order.id,
+            trackingReference: order.trackingReference,
+            amount: order.amount,
+            customerName: order.customer?.name,
+            gateway: 'pixnerva',
+            timestamp: new Date().toISOString()
+          });
+        }
+      } catch (nervaSyncErr) {
+        // Silently continue
+      }
+    } else if (isAvenPayOrder && txId) {
       try {
         const avenCheck = await checkAvenPayStatus(txId, gatewaySettings.avenpay);
         if (avenCheck && avenCheck.isPaid) {
@@ -1707,6 +1763,97 @@ app.post(['/api/webhooks/avenpay', '/api/webhook/avenpay', '/webhook/avenpay'], 
   }
 });
 
+// API 3.1.5: Webhook Handler from PixNerva
+app.post(['/api/webhooks/pixnerva', '/api/webhook/pixnerva', '/webhook/pixnerva'], async (req, res) => {
+  try {
+    const body = req.body || {};
+    const eventName = String(body.event || '').toLowerCase().trim();
+    const data = body.data || body;
+    const eventStatus = String(data.status || body.status || '').toLowerCase().trim();
+    const saleId = String(data.id || body.id || '').trim();
+    const txId = String(data.transactionId || '').trim();
+    const externalId = String(data.externalId || body.externalId || '').trim();
+
+    console.log(`[PixNerva Webhook Received] event=${eventName} status=${eventStatus} saleId=${saleId} externalId=${externalId}`);
+
+    const validPaidStatuses = ['paid', 'approved', 'completed', 'settled'];
+    const isPaid = eventName === 'sale.paid' || validPaidStatuses.includes(eventStatus);
+
+    if (isPaid) {
+      // Confirm status directly against PixNerva API to prevent spoofed webhooks
+      if (saleId) {
+        const verify = await checkPixNervaStatus(saleId, gatewaySettings.pixnerva);
+        if (!verify || !verify.paid) {
+          console.warn(`[PixNerva Webhook] API verification not paid for saleId=${saleId} (status=${verify?.status}); ignoring.`);
+          return res.status(200).json({ received: true, verified: false });
+        }
+      }
+
+      let order = null;
+      if (externalId) {
+        order = await db.getOrderAsync(externalId);
+      }
+      if (!order && saleId) {
+        order = await db.getOrderByTransactionIdAsync(saleId);
+      }
+      if (!order && txId) {
+        order = await db.getOrderByTransactionIdAsync(txId);
+      }
+      if (!order) {
+        const allDb = readDB();
+        const ordersList = Object.values(allDb.orders || {});
+        order = ordersList.find(o =>
+          (saleId && (o.pixResult?.transactionId === saleId || o.pix?.transactionId === saleId)) ||
+          (txId && (o.pixResult?.txid === txId || o.pix?.txid === txId)) ||
+          (externalId && (o.id === externalId || o.trackingReference === externalId))
+        );
+      }
+
+      if (order) {
+        const alreadyPaid = order.status === 'paid' || order.orderStatus === 'paid';
+        if (!alreadyPaid) {
+          order.status = 'paid';
+          order.orderStatus = 'paid';
+          order.approvedAt = data.paidAt || new Date().toISOString();
+          order.updatedAt = new Date().toISOString();
+          order.gateway = 'pixnerva';
+          await db.saveOrderAsync(order);
+
+          console.log(`[PixNerva Webhook] Order ${order.id} confirmed as PAID! Dispatching to UTMify, Meta CAPI & TikTok...`);
+          try {
+            await sendUtmifyOrder(order, 'paid', { clientIp: req.ip });
+          } catch (utmErr) {
+            console.error('[PixNerva Webhook] UTMify dispatch error:', utmErr.message);
+          }
+          try {
+            await triggerCapiPurchase(order, req);
+          } catch (capiErr) {
+            console.error('[PixNerva Webhook] CAPI dispatch error:', capiErr.message);
+          }
+
+          broadcastRealtime('order_paid', {
+            orderId: order.id,
+            trackingReference: order.trackingReference,
+            amount: order.amount,
+            customerName: order.customer?.name,
+            gateway: 'pixnerva',
+            timestamp: new Date().toISOString()
+          });
+        } else {
+          console.log(`[PixNerva Webhook] Order ${order.id} already marked PAID (idempotent skip).`);
+        }
+      } else {
+        console.warn(`[PixNerva Webhook] Order NOT FOUND for saleId=${saleId}, externalId=${externalId}`);
+      }
+    }
+
+    return res.status(200).json({ received: true, success: true });
+  } catch (err) {
+    console.error('[PixNerva Webhook Error]:', err);
+    return res.status(500).json({ error: 'Erro no processamento do webhook PixNerva.' });
+  }
+});
+
 // Reconcile and manually approve an order from Admin Dashboard
 app.post('/api/admin/orders/:id/approve', async (req, res) => {
   try {
@@ -1834,7 +1981,10 @@ app.post('/api/admin/dispatch-test-sale', async (req, res) => {
 app.get('/api/admin/gateway-settings', (req, res) => {
   return res.json({
     success: true,
-    activeGateway: gatewaySettings.activeGateway || 'appmax',
+    activeGateway: gatewaySettings.activeGateway || 'pixnerva',
+    pixnerva: {
+      apiKey: gatewaySettings.pixnerva?.apiKey || ''
+    },
     appmax: getAppmaxPublicStatus(),
     avenpay: {
       apiKey: gatewaySettings.avenpay?.apiKey || '',
@@ -1847,12 +1997,18 @@ app.get('/api/admin/gateway-settings', (req, res) => {
 // API 3.3: Update Gateway Settings
 app.post('/api/admin/gateway-settings', (req, res) => {
   try {
-    const { activeGateway, avenpay } = req.body;
+    const { activeGateway, pixnerva, avenpay } = req.body;
 
-    if (activeGateway && ['appmax', 'avenpay', 'aven'].includes(activeGateway)) {
+    if (activeGateway && ['pixnerva', 'nerva', 'appmax', 'avenpay', 'aven'].includes(activeGateway)) {
       gatewaySettings.activeGateway = (activeGateway === 'avenpay' || activeGateway === 'aven')
         ? 'avenpay'
-        : 'appmax';
+        : (activeGateway === 'appmax')
+          ? 'appmax'
+          : 'pixnerva';
+    }
+    if (pixnerva) {
+      if (!gatewaySettings.pixnerva) gatewaySettings.pixnerva = {};
+      if (pixnerva.apiKey !== undefined) gatewaySettings.pixnerva.apiKey = String(pixnerva.apiKey).trim();
     }
     if (avenpay) {
       if (!gatewaySettings.avenpay) gatewaySettings.avenpay = {};
@@ -1865,6 +2021,7 @@ app.post('/api/admin/gateway-settings', (req, res) => {
     const currentDb = readDB();
     currentDb.gatewaySettings = {
       activeGateway: gatewaySettings.activeGateway,
+      pixnerva: gatewaySettings.pixnerva,
       avenpay: gatewaySettings.avenpay
     };
     writeDB(currentDb);
@@ -1881,10 +2038,12 @@ app.post('/api/admin/gateway-settings', (req, res) => {
       success: true,
       message: `Configurações atualizadas com sucesso! Gateway ativo: ${gatewaySettings.activeGateway.toUpperCase()}`,
       activeGateway: gatewaySettings.activeGateway,
+      pixnerva: gatewaySettings.pixnerva,
       appmax: appmaxPublic,
       avenpay: gatewaySettings.avenpay,
       gatewaySettings: {
         activeGateway: gatewaySettings.activeGateway,
+        pixnerva: gatewaySettings.pixnerva,
         appmax: appmaxPublic,
         avenpay: gatewaySettings.avenpay
       }

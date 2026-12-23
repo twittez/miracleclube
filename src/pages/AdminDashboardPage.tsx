@@ -518,13 +518,17 @@ export const AdminDashboardPage: React.FC = () => {
     | 'taxes'
   >('dashboard');
 
-  // Gateway Settings State (Appmax & AvenPay — Appmax credentials stay strictly in server .env)
+  // Gateway Settings State (PixNerva, AvenPay & Appmax)
   const [gatewaySettings, setGatewaySettings] = useState<{
-    activeGateway: 'appmax' | 'avenpay';
+    activeGateway: 'pixnerva' | 'appmax' | 'avenpay';
+    pixnerva: { apiKey: string };
     appmax: { configured: boolean; environment: string; apiUrl: string; authUrl: string; externalId: string; webhookUrl: string };
     avenpay: { apiKey: string; tokenizationKey: string; webhookSecret: string };
   }>({
-    activeGateway: 'appmax',
+    activeGateway: 'pixnerva',
+    pixnerva: {
+      apiKey: ''
+    },
     appmax: {
       configured: false,
       environment: 'production',
@@ -1104,7 +1108,8 @@ export const AdminDashboardPage: React.FC = () => {
         const gData = await gatewayRes.value.json();
         setGatewaySettings((prev) => ({
           ...prev,
-          activeGateway: (['appmax', 'avenpay'].includes(gData.activeGateway) ? gData.activeGateway : 'appmax'),
+          activeGateway: (['pixnerva', 'appmax', 'avenpay'].includes(gData.activeGateway) ? gData.activeGateway : 'pixnerva'),
+          pixnerva: { ...prev.pixnerva, ...(gData.pixnerva || {}) },
           appmax: { ...prev.appmax, ...(gData.appmax || {}) },
           avenpay: { ...prev.avenpay, ...(gData.avenpay || {}) }
         }));
@@ -2220,9 +2225,9 @@ export const AdminDashboardPage: React.FC = () => {
             <span
               className="cc-nav-badge"
               style={{
-                color: gatewaySettings.activeGateway === 'avenpay' ? '#84cc16' : '#f97316',
-                borderColor: gatewaySettings.activeGateway === 'avenpay' ? '#84cc16' : '#f97316',
-                background: gatewaySettings.activeGateway === 'avenpay' ? 'rgba(132, 204, 22, 0.15)' : 'rgba(249, 115, 22, 0.15)'
+                color: gatewaySettings.activeGateway === 'pixnerva' ? '#10b981' : gatewaySettings.activeGateway === 'avenpay' ? '#84cc16' : '#a855f7',
+                borderColor: gatewaySettings.activeGateway === 'pixnerva' ? '#10b981' : gatewaySettings.activeGateway === 'avenpay' ? '#84cc16' : '#a855f7',
+                background: gatewaySettings.activeGateway === 'pixnerva' ? 'rgba(16, 185, 129, 0.15)' : gatewaySettings.activeGateway === 'avenpay' ? 'rgba(132, 204, 22, 0.15)' : 'rgba(168, 85, 247, 0.15)'
               }}
             >
               {gatewaySettings.activeGateway.toUpperCase()}
@@ -5882,9 +5887,11 @@ export const AdminDashboardPage: React.FC = () => {
                   </div>
                   <div style={{ fontSize: '13px', color: '#10b981', fontWeight: 700 }}>PIX LIVE & WEBHOOK</div>
                   <div style={{ fontSize: '10px', color: '#64748b', marginTop: '4px' }}>
-                    {gatewaySettings.activeGateway === 'avenpay'
-                      ? 'https://miraclebrasil.com/api/webhooks/avenpay'
-                      : 'https://miraclebrasil.com/api/webhooks/appmax'}
+                    {gatewaySettings.activeGateway === 'pixnerva'
+                      ? 'https://miraclebrasil.com/api/webhooks/pixnerva'
+                      : gatewaySettings.activeGateway === 'avenpay'
+                        ? 'https://miraclebrasil.com/api/webhooks/avenpay'
+                        : 'https://miraclebrasil.com/api/webhooks/appmax'}
                   </div>
                 </div>
               </div>
@@ -5933,26 +5940,117 @@ export const AdminDashboardPage: React.FC = () => {
                         fontSize: '11px',
                         fontWeight: 800,
                         letterSpacing: '0.05em',
-                        background: gatewaySettings.activeGateway === 'avenpay' ? 'rgba(132, 204, 22, 0.2)' : 'rgba(249, 115, 22, 0.2)',
-                        color: gatewaySettings.activeGateway === 'avenpay' ? '#84cc16' : '#f97316',
-                        border: `1px solid ${gatewaySettings.activeGateway === 'avenpay' ? 'rgba(132, 204, 22, 0.4)' : 'rgba(249, 115, 22, 0.4)'}`
+                        background: gatewaySettings.activeGateway === 'pixnerva' ? 'rgba(16, 185, 129, 0.2)' : gatewaySettings.activeGateway === 'avenpay' ? 'rgba(132, 204, 22, 0.2)' : 'rgba(168, 85, 247, 0.2)',
+                        color: gatewaySettings.activeGateway === 'pixnerva' ? '#10b981' : gatewaySettings.activeGateway === 'avenpay' ? '#84cc16' : '#c084fc',
+                        border: `1px solid ${gatewaySettings.activeGateway === 'pixnerva' ? 'rgba(16, 185, 129, 0.4)' : gatewaySettings.activeGateway === 'avenpay' ? 'rgba(132, 204, 22, 0.4)' : 'rgba(168, 85, 247, 0.4)'}`
                       }}
                     >
-                      {gatewaySettings.activeGateway === 'avenpay' ? '⚡' : '🔥'} GATEWAY ATIVO: {gatewaySettings.activeGateway.toUpperCase()}
+                      {gatewaySettings.activeGateway === 'pixnerva' ? '🟢' : gatewaySettings.activeGateway === 'avenpay' ? '⚡' : '🟣'} GATEWAY ATIVO: {gatewaySettings.activeGateway.toUpperCase()}
                     </span>
                   </div>
                 </div>
 
                 <div style={{ padding: '24px' }}>
                   <p style={{ color: '#94a3b8', fontSize: '13px', margin: '0 0 24px 0', lineHeight: 1.5 }}>
-                    Configure os provedores de pagamento Pix do checkout da Miracle. A <strong style={{ color: '#a855f7' }}>Appmax</strong> está ativa como gateway <strong style={{ color: '#a855f7' }}>principal</strong> (via OAuth 2.0 com credenciais protegidas no servidor), com <strong style={{ color: '#84cc16' }}>AvenPay</strong> disponível para alternância imediata e fallback automático. Clique no card desejado e salve.
+                    Configure os provedores de pagamento Pix do checkout da Miracle. A <strong style={{ color: '#10b981' }}>PixNerva</strong> está ativa como gateway <strong style={{ color: '#10b981' }}>principal</strong>, com <strong style={{ color: '#84cc16' }}>AvenPay</strong> e <strong style={{ color: '#a855f7' }}>Appmax</strong> disponíveis para alternância imediata e fallback automático. Clique no card desejado e salve.
                   </p>
 
                   <form onSubmit={handleSaveGatewaySettings}>
                     {/* Gateway Selection Grid */}
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '20px', marginBottom: '24px' }}>
 
-                      {/* Card 1: Appmax (Principal Ativo) */}
+                      {/* Card 0: PixNerva (Principal Ativo) */}
+                      <div
+                        onClick={() => setGatewaySettings(prev => ({ ...prev, activeGateway: 'pixnerva' }))}
+                        style={{
+                          border: `2px solid ${gatewaySettings.activeGateway === 'pixnerva' ? '#10b981' : 'rgba(255, 255, 255, 0.08)'}`,
+                          background: gatewaySettings.activeGateway === 'pixnerva' ? 'rgba(16, 185, 129, 0.06)' : 'rgba(15, 23, 42, 0.4)',
+                          borderRadius: '10px',
+                          padding: '20px',
+                          cursor: 'pointer',
+                          transition: 'all 0.2s ease',
+                          position: 'relative'
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                            <input
+                              type="radio"
+                              name="activeGateway"
+                              checked={gatewaySettings.activeGateway === 'pixnerva'}
+                              onChange={() => setGatewaySettings(prev => ({ ...prev, activeGateway: 'pixnerva' }))}
+                              style={{ accentColor: '#10b981', cursor: 'pointer', width: '18px', height: '18px' }}
+                            />
+                            <span style={{ fontSize: '20px' }}>🟢</span>
+                            <span style={{ color: '#fff', fontWeight: 700, fontSize: '16px', letterSpacing: '-0.01em' }}>PixNerva</span>
+                          </div>
+                          <span style={{
+                            fontSize: '10px',
+                            padding: '2px 8px',
+                            borderRadius: '4px',
+                            background: gatewaySettings.activeGateway === 'pixnerva' ? 'rgba(16, 185, 129, 0.2)' : 'rgba(255, 255, 255, 0.08)',
+                            color: gatewaySettings.activeGateway === 'pixnerva' ? '#10b981' : '#94a3b8',
+                            fontWeight: 700
+                          }}>
+                            {gatewaySettings.activeGateway === 'pixnerva' ? 'ATIVO (PRINCIPAL)' : 'CLIQUE P/ ATIVAR'}
+                          </span>
+                        </div>
+
+                        <p style={{ fontSize: '12px', color: '#94a3b8', margin: '0 0 16px 0', lineHeight: 1.4 }}>
+                          Gateway principal PixNerva com geração instantânea de QR Code Pix, idempotência por pedido e confirmação automática via webhook.
+                        </p>
+
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }} onClick={e => e.stopPropagation()}>
+                          <div className="cc-input-group">
+                            <label className="cc-input-label">API KEY (x-api-key)</label>
+                            <input
+                              type="text"
+                              className="cc-input-field"
+                              value={gatewaySettings.pixnerva?.apiKey || ''}
+                              onChange={(e) => setGatewaySettings(prev => ({
+                                ...prev,
+                                pixnerva: { ...prev.pixnerva, apiKey: e.target.value }
+                              }))}
+                              placeholder="sk_live_..."
+                              style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '11px' }}
+                            />
+                          </div>
+
+                          {/* Webhook Box */}
+                          <div style={{ background: 'rgba(0, 0, 0, 0.3)', padding: '10px 12px', borderRadius: '6px', border: '1px solid rgba(255, 255, 255, 0.06)' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                              <span style={{ fontSize: '10px', color: '#64748b', fontWeight: 700 }}>URL DO WEBHOOK PIXNERVA:</span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  navigator.clipboard.writeText('https://miraclebrasil.com/api/webhooks/pixnerva');
+                                  setCopiedGatewayWebhook('pixnerva');
+                                  setTimeout(() => setCopiedGatewayWebhook(null), 2500);
+                                }}
+                                style={{
+                                  background: 'none',
+                                  border: 'none',
+                                  color: copiedGatewayWebhook === 'pixnerva' ? '#10b981' : '#10b981',
+                                  cursor: 'pointer',
+                                  fontSize: '11px',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: '4px',
+                                  padding: 0
+                                }}
+                              >
+                                {copiedGatewayWebhook === 'pixnerva' ? <CheckCheck size={13} /> : <Copy size={13} />}
+                                {copiedGatewayWebhook === 'pixnerva' ? 'Copiado!' : 'Copiar'}
+                              </button>
+                            </div>
+                            <code style={{ fontSize: '11px', color: '#cbd5e1', wordBreak: 'break-all', fontFamily: 'JetBrains Mono, monospace' }}>
+                              https://miraclebrasil.com/api/webhooks/pixnerva
+                            </code>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Card 1: Appmax (Contingência) */}
                       <div
                         onClick={() => setGatewaySettings(prev => ({ ...prev, activeGateway: 'appmax' }))}
                         style={{
