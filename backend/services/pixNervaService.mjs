@@ -8,8 +8,53 @@
  * Authentication: Header x-api-key: {apiKey}
  */
 
+import crypto from 'crypto';
+
 const PIXNERVA_API_URL = process.env.PIXNERVA_API_URL || 'https://pixnerva.com.br/api';
 const DEFAULT_API_KEY = process.env.PIXNERVA_API_KEY || '';
+const DEFAULT_WEBHOOK_SECRET = process.env.PIXNERVA_WEBHOOK_SECRET || '';
+
+/**
+ * Verify PixNerva Webhook HMAC-SHA256 signature (x-pixnerva-timestamp + "." + body)
+ */
+export function verifyWebhookSignature(rawBody, parsedBody, headers = {}, secretOverride = '') {
+  const secret = String(secretOverride || DEFAULT_WEBHOOK_SECRET || '').trim();
+  const timestamp = String(headers['x-pixnerva-timestamp'] || '').trim();
+  const signature = String(headers['x-pixnerva-signature'] || '').trim();
+
+  if (!secret || !timestamp || !signature) {
+    return { checked: false, valid: false, reason: 'missing_secret_or_headers' };
+  }
+
+  // Replay protection (5 minutes tolerance)
+  const age = Math.abs(Date.now() / 1000 - Number(timestamp));
+  if (!Number.isFinite(age) || age > 300) {
+    return { checked: true, valid: false, reason: 'timestamp_expired' };
+  }
+
+  const candidates = [];
+  if (rawBody) {
+    candidates.push(Buffer.isBuffer(rawBody) ? rawBody.toString('utf8') : String(rawBody));
+  }
+  if (parsedBody && typeof parsedBody === 'object') {
+    const serialized = JSON.stringify(parsedBody);
+    if (!candidates.includes(serialized)) candidates.push(serialized);
+  }
+
+  const sigBuf = Buffer.from(signature, 'utf8');
+  for (const bodyStr of candidates) {
+    const expected = crypto
+      .createHmac('sha256', secret)
+      .update(`${timestamp}.${bodyStr}`)
+      .digest('hex');
+    const expBuf = Buffer.from(expected, 'utf8');
+    if (sigBuf.length === expBuf.length && crypto.timingSafeEqual(sigBuf, expBuf)) {
+      return { checked: true, valid: true };
+    }
+  }
+
+  return { checked: true, valid: false, reason: 'signature_mismatch' };
+}
 
 function isValidCpf(cpf) {
   cpf = String(cpf || '').replace(/\D/g, '');

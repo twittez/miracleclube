@@ -521,13 +521,14 @@ export const AdminDashboardPage: React.FC = () => {
   // Gateway Settings State (PixNerva, AvenPay & Appmax)
   const [gatewaySettings, setGatewaySettings] = useState<{
     activeGateway: 'pixnerva' | 'appmax' | 'avenpay';
-    pixnerva: { apiKey: string };
+    pixnerva: { apiKey: string; webhookSecret: string };
     appmax: { configured: boolean; environment: string; apiUrl: string; authUrl: string; externalId: string; webhookUrl: string };
     avenpay: { apiKey: string; tokenizationKey: string; webhookSecret: string };
   }>({
     activeGateway: 'pixnerva',
     pixnerva: {
-      apiKey: ''
+      apiKey: '',
+      webhookSecret: ''
     },
     appmax: {
       configured: false,
@@ -6012,6 +6013,21 @@ export const AdminDashboardPage: React.FC = () => {
                                 pixnerva: { ...prev.pixnerva, apiKey: e.target.value }
                               }))}
                               placeholder="sk_live_..."
+                              style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '11px' }}
+                            />
+                          </div>
+
+                          <div className="cc-input-group">
+                            <label className="cc-input-label">WEBHOOK SECRET (x-pixnerva-signature)</label>
+                            <input
+                              type="text"
+                              className="cc-input-field"
+                              value={gatewaySettings.pixnerva?.webhookSecret || ''}
+                              onChange={(e) => setGatewaySettings(prev => ({
+                                ...prev,
+                                pixnerva: { ...prev.pixnerva, webhookSecret: e.target.value }
+                              }))}
+                              placeholder="whsec_..."
                               style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: '11px' }}
                             />
                           </div>

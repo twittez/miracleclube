@@ -15,7 +15,8 @@ import { sendMetaCapiEvent } from './backend/services/metaConversionsApi.mjs';
 import { sendTikTokEvent } from './backend/services/tiktokEventsApi.mjs';
 import {
   createPixPayment as createPixNervaPixPayment,
-  checkTransactionStatus as checkPixNervaStatus
+  checkTransactionStatus as checkPixNervaStatus,
+  verifyWebhookSignature as verifyPixNervaWebhookSignature
 } from './backend/services/pixNervaService.mjs';
 import {
   createPixPayment as createAvenPayPixPayment,
@@ -270,7 +271,8 @@ const envActiveGateway = String(process.env.ACTIVE_GATEWAY || '').toLowerCase().
 let gatewaySettings = {
   activeGateway: ['pixnerva', 'appmax', 'avenpay'].includes(envActiveGateway) ? envActiveGateway : 'pixnerva',
   pixnerva: {
-    apiKey: process.env.PIXNERVA_API_KEY || ''
+    apiKey: process.env.PIXNERVA_API_KEY || '',
+    webhookSecret: process.env.PIXNERVA_WEBHOOK_SECRET || ''
   },
   avenpay: {
     apiKey: process.env.AVENPAY_API_KEY || 'sk_b99c7b5b73eb50a59c67480e4c2f61a7ca0c93536bde262a',
@@ -1767,6 +1769,14 @@ app.post(['/api/webhooks/avenpay', '/api/webhook/avenpay', '/webhook/avenpay'], 
 app.post(['/api/webhooks/pixnerva', '/api/webhook/pixnerva', '/webhook/pixnerva'], async (req, res) => {
   try {
     const body = req.body || {};
+    const webhookSecret = String(gatewaySettings.pixnerva?.webhookSecret || process.env.PIXNERVA_WEBHOOK_SECRET || '').trim();
+    const sigResult = verifyPixNervaWebhookSignature(req.rawBody, body, req.headers, webhookSecret);
+
+    if (sigResult.checked && !sigResult.valid) {
+      console.warn(`[PixNerva Webhook] Assinatura HMAC inválida (${sigResult.reason}). Requisição rejeitada.`);
+      return res.status(401).json({ error: 'Assinatura webhook PixNerva inválida.' });
+    }
+
     const eventName = String(body.event || '').toLowerCase().trim();
     const data = body.data || body;
     const eventStatus = String(data.status || body.status || '').toLowerCase().trim();
@@ -1774,14 +1784,14 @@ app.post(['/api/webhooks/pixnerva', '/api/webhook/pixnerva', '/webhook/pixnerva'
     const txId = String(data.transactionId || '').trim();
     const externalId = String(data.externalId || body.externalId || '').trim();
 
-    console.log(`[PixNerva Webhook Received] event=${eventName} status=${eventStatus} saleId=${saleId} externalId=${externalId}`);
+    console.log(`[PixNerva Webhook Received] (sig=${sigResult.valid ? 'verified' : 'unverified'}) event=${eventName} status=${eventStatus} saleId=${saleId} externalId=${externalId}`);
 
     const validPaidStatuses = ['paid', 'approved', 'completed', 'settled'];
     const isPaid = eventName === 'sale.paid' || validPaidStatuses.includes(eventStatus);
 
     if (isPaid) {
-      // Confirm status directly against PixNerva API to prevent spoofed webhooks
-      if (saleId) {
+      // If HMAC wasn't verified, confirm directly against PixNerva API
+      if (!sigResult.valid && saleId) {
         const verify = await checkPixNervaStatus(saleId, gatewaySettings.pixnerva);
         if (!verify || !verify.paid) {
           console.warn(`[PixNerva Webhook] API verification not paid for saleId=${saleId} (status=${verify?.status}); ignoring.`);
@@ -1983,7 +1993,8 @@ app.get('/api/admin/gateway-settings', (req, res) => {
     success: true,
     activeGateway: gatewaySettings.activeGateway || 'pixnerva',
     pixnerva: {
-      apiKey: gatewaySettings.pixnerva?.apiKey || ''
+      apiKey: gatewaySettings.pixnerva?.apiKey || '',
+      webhookSecret: gatewaySettings.pixnerva?.webhookSecret || ''
     },
     appmax: getAppmaxPublicStatus(),
     avenpay: {
@@ -2009,6 +2020,7 @@ app.post('/api/admin/gateway-settings', (req, res) => {
     if (pixnerva) {
       if (!gatewaySettings.pixnerva) gatewaySettings.pixnerva = {};
       if (pixnerva.apiKey !== undefined) gatewaySettings.pixnerva.apiKey = String(pixnerva.apiKey).trim();
+      if (pixnerva.webhookSecret !== undefined) gatewaySettings.pixnerva.webhookSecret = String(pixnerva.webhookSecret).trim();
     }
     if (avenpay) {
       if (!gatewaySettings.avenpay) gatewaySettings.avenpay = {};
